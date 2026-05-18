@@ -1,25 +1,17 @@
 import { useEffect } from 'react';
-import { client } from '../lib/sanity';
+import { client, configuracionQuery } from '../lib/sanity';
 import { useTasaStore } from '../lib/store';
 
-const TASA_QUERY = '*[_type == "configuracion"][0]{ tasaCambio, mostrarBs, labelMoneda }';
-
 export function TasaCambioProvider({ children }) {
-  const setTasa = useTasaStore(s => s.setTasa);
+  const setConfig = useTasaStore(s => s.setConfig);
 
   useEffect(() => {
-    client.fetch(TASA_QUERY).then(data => {
-      if (data) {
-        setTasa(
-          data.tasaCambio || null,
-          data.mostrarBs !== false,
-          data.labelMoneda || 'Bs.'
-        );
-      }
+    client.fetch(configuracionQuery).then(data => {
+      if (data) setConfig(data);
     }).catch(err => {
-      console.warn('[TasaCambio] No se pudo cargar la tasa:', err.message);
+      console.warn('[Configuracion] No se pudo cargar:', err.message);
     });
-  }, [setTasa]);
+  }, [setConfig]);
 
   return children;
 }

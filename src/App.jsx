@@ -16,6 +16,7 @@ import ServicioPage from './pages/ServicioPage';
 import CasheaRetorno from './pages/CasheaRetorno';
 import AdminTasa from './pages/AdminTasa';
 import AdminPrecios from './pages/AdminPrecios';
+import AdminCostos from './pages/AdminCostos';
 import { TasaCambioProvider } from './providers/TasaCambioProvider';
 
 import './styles/globals.css';
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/checkout/cashea/retorno" element={<CasheaRetorno />} />
           <Route path="/admin/tasa" element={<AdminTasa />} />
           <Route path="/admin/precios" element={<AdminPrecios />} />
+          <Route path="/admin/costos" element={<AdminCostos />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

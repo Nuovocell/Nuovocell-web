@@ -28,6 +28,7 @@ export const queries = {
       esNuevo,
       esOferta,
       precio,
+      costoUSD,
       precioAnterior,
       orden,
     }
@@ -48,6 +49,7 @@ export const queries = {
       esNuevo,
       esOferta,
       precio,
+      costoUSD,
       precioAnterior,
       precioMin,
     }
@@ -61,6 +63,7 @@ export const queries = {
       marca,
       imagen,
       precio,
+      costoUSD,
       precioMin,
       disponible,
     }
@@ -92,6 +95,7 @@ export const queries = {
       imagen,
       disponible,
       precio,
+      costoUSD,
       precioAnterior,
       esNuevo,
       esOferta,
@@ -99,5 +103,17 @@ export const queries = {
   `
 };
 
-// Tasa de cambio
-export const tasaCambioQuery = '*[_type == "configuracion"][0]{ tasaCambio, mostrarBs, labelMoneda }';
+// Configuración global: tasas + márgenes + visualización
+export const configuracionQuery = `*[_type == "configuracion"][0]{
+  tasaCambio,
+  tasaInterna,
+  margenCasheaBajo,
+  margenCasheaAlto,
+  umbralCashea,
+  margenKrece,
+  mostrarBs,
+  labelMoneda
+}`;
+
+// Alias retro-compatible
+export const tasaCambioQuery = configuracionQuery;

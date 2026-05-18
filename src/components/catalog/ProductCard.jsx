@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useCartStore, useUIStore } from '../../lib/store';
 import { PrecioBs } from '../ui/PrecioBs';
+import { usePrecioVenta } from '../../lib/usePrecios';
 import { urlFor } from '../../lib/sanity';
 import './ProductCard.css';
 
@@ -32,10 +33,12 @@ export default function ProductCard({ product }) {
   const inCart = items.some(i => i._id === product._id);
   const [justAdded, setJustAdded] = useState(false);
 
-  const { _id, nombre, categoria, imagen, precio, precioAnterior, precioMin,
+  const { _id, nombre, categoria, imagen, precioAnterior, precioMin,
           disponible, esNuevo, esOferta, marca } = product;
 
-  const displayPrice = precio ?? precioMin;
+  // Precio final: fórmula si hay costoUSD, sino precio manual, sino precioMin (legacy)
+  const precioCalculado = usePrecioVenta(product);
+  const displayPrice = precioCalculado ?? precioMin;
   const imgSrc = imagen ? urlFor(imagen).width(400).height(400).fit('crop').url() : null;
 
   const handleAdd = () => {

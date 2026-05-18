@@ -69,19 +69,37 @@ export function calcularPrecios(producto, config) {
 
 /**
  * Devuelve el precio final mostrado al cliente. Cashea es el principal.
- * Si el producto tiene precioFijo definido, se usa ese (compatibilidad con productos
- * que no siguen la fórmula: usados, repuestos personalizados, etc).
+ *
+ * Reglas de resolución (en orden de prioridad):
+ *   1. Si el producto tiene `costoUSD` → aplicar fórmula (recalcula dinámicamente con la tasa actual)
+ *   2. Si no, usar `precio` como precio fijo manual (productos sin costo cargado: laptops, iPhones, etc.)
+ *   3. Si no tiene ninguno → null (la UI muestra "Consultar precio")
+ *
+ * Esto permite convivencia: productos del Excel usan fórmula, productos manuales mantienen precio fijo.
  */
 export function precioVenta(producto, config) {
   if (!producto) return null;
 
-  // Precio fijo manual tiene prioridad
-  if (isFinite(Number(producto.precioFijo)) && Number(producto.precioFijo) > 0) {
-    return Number(producto.precioFijo);
+  // Prioridad 1: cálculo dinámico con costoUSD
+  if (isFinite(Number(producto.costoUSD)) && Number(producto.costoUSD) > 0) {
+    const p = calcularPrecios(producto, config);
+    if (p) return p.casheaUSD;
   }
 
-  const p = calcularPrecios(producto, config);
-  return p ? p.casheaUSD : null;
+  // Prioridad 2: precio manual fijo (productos sin costo cargado)
+  if (isFinite(Number(producto.precio)) && Number(producto.precio) > 0) {
+    return Number(producto.precio);
+  }
+
+  return null;
+}
+
+/**
+ * Indica si el precio mostrado proviene de la fórmula (true) o es manual (false).
+ * Útil para UI debugging y para el admin.
+ */
+export function esPrecioCalculado(producto) {
+  return !!(producto && isFinite(Number(producto.costoUSD)) && Number(producto.costoUSD) > 0);
 }
 
 // ============== utils internos ==============

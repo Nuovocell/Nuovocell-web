@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { client, queries, urlFor } from '../lib/sanity';
 import { CATALOGO_SEED, WA_URL } from '../lib/data';
 import { useCartStore } from '../lib/store';
+import { usePrecioVenta } from '../lib/usePrecios';
 import { PrecioBs } from '../components/ui/PrecioBs';
 import { CasheaInstallments } from '../components/ui/CasheaInstallments';
 import './ProductPage.css';
@@ -117,7 +118,8 @@ export default function ProductPage() {
     ? urlFor(product.imagen).width(600).height(600).fit('crop').url()
     : null;
 
-  const displayPrice = product.precio ?? product.precioMin;
+  const precioCalculado = usePrecioVenta(product);
+  const displayPrice = precioCalculado ?? product.precioMin;
   const catLabel = CATEGORY_LABELS[product.categoria] || product.categoria;
 
   return (
@@ -272,34 +274,41 @@ export default function ProductPage() {
             </h2>
             <div className="product-page__related-grid">
               {related.slice(0, 4).map(p => (
-                <Link
-                  key={p._id}
-                  to={`/catalogo/${p._id}`}
-                  className="product-page__related-card card"
-                >
-                  <div className="product-page__related-img">
-                    {p.imagen
-                      ? <img src={urlFor(p.imagen).width(200).height(200).fit('crop').url()} alt={p.nombre} />
-                      : (
-                        <svg width="32" height="32" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24" opacity="0.3">
-                          <rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18" strokeWidth="2"/>
-                        </svg>
-                      )
-                    }
-                  </div>
-                  <div className="product-page__related-info">
-                    {p.marca && <p className="product-page__related-marca">{p.marca}</p>}
-                    <p className="product-page__related-nombre">{p.nombre}</p>
-                    <p className="product-page__related-price">
-                      {p.precio ? `$${p.precio}` : 'Consultar precio'}
-                    </p>
-                  </div>
-                </Link>
+                <RelatedItem key={p._id} producto={p} />
               ))}
             </div>
           </section>
         )}
       </div>
     </main>
+  );
+}
+
+// Sub-componente: tarjeta de producto relacionado con precio reactivo
+function RelatedItem({ producto }) {
+  const precio = usePrecioVenta(producto);
+  return (
+    <Link
+      to={`/catalogo/${producto._id}`}
+      className="product-page__related-card card"
+    >
+      <div className="product-page__related-img">
+        {producto.imagen
+          ? <img src={urlFor(producto.imagen).width(200).height(200).fit('crop').url()} alt={producto.nombre} />
+          : (
+            <svg width="32" height="32" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24" opacity="0.3">
+              <rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18" strokeWidth="2"/>
+            </svg>
+          )
+        }
+      </div>
+      <div className="product-page__related-info">
+        {producto.marca && <p className="product-page__related-marca">{producto.marca}</p>}
+        <p className="product-page__related-nombre">{producto.nombre}</p>
+        <p className="product-page__related-price">
+          {precio ? `$${precio.toFixed(2)}` : 'Consultar precio'}
+        </p>
+      </div>
+    </Link>
   );
 }

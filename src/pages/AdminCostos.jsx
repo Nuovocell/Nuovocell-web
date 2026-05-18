@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { client, queries } from '../lib/sanity';
-import { parseExcelCostos, cruzarProductos } from '../lib/excelParser';
+import { parseExcelCostos, cruzarProductos, inferirMarca, inferirCategoria, generarSlug } from '../lib/excelParser';
 import { calcularPrecios } from '../lib/precios';
 import { useTasaStore } from '../lib/store';
 import './AdminTasa.css';
@@ -25,6 +25,10 @@ export default function AdminCostos() {
   const [decisionDudosos, setDecisionDudosos] = useState({});
   // Excluir matches automáticos individuales
   const [excluirMatches, setExcluirMatches] = useState({});
+  // Crear productos nuevos: descripcion → bool
+  const [decisionCreate, setDecisionCreate] = useState({});
+  // Datos editables por producto a crear: descripcion → {marca, categoria}
+  const [creacionDatos, setCreacionDatos] = useState({});
 
   const [password, setPassword] = useState('');
   const [applyMsg, setApplyMsg] = useState(null);
@@ -76,6 +80,9 @@ export default function AdminCostos() {
       c.dudosos.forEach(d => { initDec[d.sanity._id] = false; });
       setDecisionDudosos(initDec);
       setExcluirMatches({});
+      // Creación: por defecto NO crear ninguno. El usuario marca los que quiera.
+      setDecisionCreate({});
+      setCreacionDatos({});
 
       setStage('preview');
     } catch (e) {
@@ -108,8 +115,26 @@ export default function AdminCostos() {
       }
     });
 
-    if (updates.length === 0) {
-      setApplyMsg({ type: 'error', text: 'No hay productos seleccionados para actualizar' });
+    // Construir creates: productos del Excel marcados para crear
+    const creates = [];
+    cruce.soloExcel.forEach(p => {
+      if (decisionCreate[p.descripcion]) {
+        const datos = creacionDatos[p.descripcion] || {
+          marca: inferirMarca(p.descripcion) || 'Otro',
+          categoria: inferirCategoria(p.descripcion),
+        };
+        creates.push({
+          nombre: p.descripcion,
+          costoUSD: p.costoUSD,
+          marca: datos.marca,
+          categoria: datos.categoria,
+          slug: generarSlug(p.descripcion),
+        });
+      }
+    });
+
+    if (updates.length === 0 && creates.length === 0) {
+      setApplyMsg({ type: 'error', text: 'No hay operaciones seleccionadas' });
       setStage('preview');
       return;
     }
@@ -118,11 +143,14 @@ export default function AdminCostos() {
       const res = await fetch('/api/admin/apply-costos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password, updates }),
+        body: JSON.stringify({ password, updates, creates }),
       });
       const data = await res.json();
       if (data.success) {
-        setApplyMsg({ type: 'success', text: `${data.updated} productos actualizados. Los precios se recalcularon automáticamente.` });
+        const parts = [];
+        if (data.updated) parts.push(`${data.updated} actualizados`);
+        if (data.created) parts.push(`${data.created} creados (ocultos hasta completarlos en Sanity)`);
+        setApplyMsg({ type: 'success', text: parts.join(' + ') });
         setPassword('');
         setStage('done');
       } else {
@@ -208,11 +236,12 @@ export default function AdminCostos() {
         {stage === 'preview' && cruce && (
           <>
             {/* Resumen */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, marginBottom: 20 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 10, marginBottom: 20 }}>
               <StatCard label="Excel → catálogo" valor={parsedData.totalCatalogoFifo} />
               <StatCard label="Con costo" valor={parsedData.productos.length} />
               <StatCard label="Match con Sanity" valor={cruce.matches.length} highlight="green" />
               <StatCard label="Dudosos" valor={cruce.dudosos.length} highlight="amber" />
+              <StatCard label="Nuevos a crear" valor={cruce.soloExcel.length} highlight="blue" />
             </div>
 
             {/* MATCHES */}
@@ -293,17 +322,66 @@ export default function AdminCostos() {
               </Section>
             )}
 
-            {/* SOLO EXCEL */}
+            {/* SOLO EXCEL — Crear nuevos productos */}
             {cruce.soloExcel.length > 0 && (
-              <Section titulo={`En Excel pero NO en Sanity (${cruce.soloExcel.length})`}>
+              <Section titulo={`En Excel pero NO en Sanity — Crear como nuevos (${cruce.soloExcel.length})`}>
                 <p style={{ fontSize: 12, color: '#888', margin: '0 0 8px' }}>
-                  Estos productos no se cargan automáticamente. Si quieres venderlos, créalos primero en Sanity y vuelve a subir el Excel.
+                  Los productos seleccionados se crearán en Sanity <strong>ocultos del catálogo</strong> (disponible=false).
+                  Marca y categoría se infieren del nombre — puedes corregirlas antes de aplicar.
+                  Después, el equipo entra a Sanity para añadirles imagen, descripción y publicarlos.
                 </p>
-                <ul style={{ margin: 0, paddingLeft: 20, fontSize: 13, color: '#555', maxHeight: 120, overflowY: 'auto' }}>
-                  {cruce.soloExcel.map(p => (
-                    <li key={p.descripcion}>{p.descripcion} — ${p.costoUSD.toFixed(2)}</li>
-                  ))}
-                </ul>
+                <div style={{ marginBottom: 8, display: 'flex', gap: 10, fontSize: 12 }}>
+                  <button type="button" onClick={() => {
+                    const next = {};
+                    cruce.soloExcel.forEach(p => { next[p.descripcion] = true; });
+                    setDecisionCreate(next);
+                  }} style={smallBtnStyle}>Marcar todos</button>
+                  <button type="button" onClick={() => setDecisionCreate({})} style={smallBtnStyle}>Desmarcar todos</button>
+                </div>
+                <table style={tableStyle}>
+                  <thead><tr>
+                    <th style={{ width: 30 }}></th>
+                    <th>Nombre (Excel)</th>
+                    <th style={tdRight}>Costo</th>
+                    <th>Marca</th>
+                    <th>Categoría</th>
+                  </tr></thead>
+                  <tbody>
+                    {cruce.soloExcel.map(p => {
+                      const sel = !!decisionCreate[p.descripcion];
+                      const datos = creacionDatos[p.descripcion] || {
+                        marca: inferirMarca(p.descripcion) || 'Otro',
+                        categoria: inferirCategoria(p.descripcion),
+                      };
+                      return (
+                        <tr key={p.descripcion} style={{ opacity: sel ? 1 : 0.55 }}>
+                          <td>
+                            <input type="checkbox" checked={sel}
+                              onChange={e => setDecisionCreate(s => ({ ...s, [p.descripcion]: e.target.checked }))} />
+                          </td>
+                          <td>{p.descripcion}</td>
+                          <td style={tdRight}>${p.costoUSD.toFixed(2)}</td>
+                          <td>
+                            <select disabled={!sel} value={datos.marca}
+                              onChange={e => setCreacionDatos(s => ({ ...s, [p.descripcion]: { ...datos, marca: e.target.value } }))}
+                              style={miniSelectStyle}>
+                              {['Apple','Samsung','Xiaomi / Redmi','Honor','Infinix','Tecno','Itel','Huawei','Dell','HP','Lenovo','Otro'].map(m =>
+                                <option key={m} value={m}>{m}</option>)}
+                            </select>
+                          </td>
+                          <td>
+                            <select disabled={!sel} value={datos.categoria}
+                              onChange={e => setCreacionDatos(s => ({ ...s, [p.descripcion]: { ...datos, categoria: e.target.value } }))}
+                              style={miniSelectStyle}>
+                              {['smartphones','laptops','accesorios','tablets','internet','usados','repuestos','filamentos'].map(c =>
+                                <option key={c} value={c}>{c}</option>)}
+                            </select>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </Section>
             )}
 
@@ -321,7 +399,7 @@ export default function AdminCostos() {
                 </button>
                 <button onClick={handleApply}
                   className="admin-tasa__btn" style={{ flex: 2 }}>
-                  Aplicar {countApplicables(cruce, decisionDudosos, excluirMatches)} cambios
+                  Aplicar {countApplicables(cruce, decisionDudosos, excluirMatches, decisionCreate)} cambios
                 </button>
               </div>
             </div>
@@ -351,8 +429,12 @@ export default function AdminCostos() {
 // ============ Subcomponentes y utils ============
 
 function StatCard({ label, valor, highlight }) {
-  const bg = highlight === 'green' ? '#EAF3DE' : highlight === 'amber' ? '#FAEEDA' : '#f5f7fa';
-  const fg = highlight === 'green' ? '#3B6D11' : highlight === 'amber' ? '#854F0B' : '#333';
+  const palette = {
+    green: { bg: '#EAF3DE', fg: '#3B6D11' },
+    amber: { bg: '#FAEEDA', fg: '#854F0B' },
+    blue:  { bg: '#E6F1FB', fg: '#0C447C' },
+  };
+  const { bg = '#f5f7fa', fg = '#333' } = palette[highlight] || {};
   return (
     <div style={{ background: bg, color: fg, padding: 12, borderRadius: 6, textAlign: 'center' }}>
       <div style={{ fontSize: 11, opacity: 0.7 }}>{label}</div>
@@ -372,10 +454,13 @@ function Section({ titulo, children }) {
 
 const tableStyle = { width: '100%', fontSize: 13, borderCollapse: 'collapse' };
 const tdRight = { textAlign: 'right', padding: '4px 6px' };
+const miniSelectStyle = { fontSize: 12, padding: '3px 6px', border: '1px solid #ccd', borderRadius: 4, background: 'white', maxWidth: 130 };
+const smallBtnStyle = { fontSize: 11, padding: '4px 10px', border: '1px solid #ccd', borderRadius: 4, background: 'white', cursor: 'pointer' };
 
-function countApplicables(cruce, decisionDudosos, excluirMatches) {
+function countApplicables(cruce, decisionDudosos, excluirMatches, decisionCreate) {
   let n = 0;
   cruce.matches.forEach(m => { if (!excluirMatches[m.sanity._id]) n++; });
   cruce.dudosos.forEach(d => { if (decisionDudosos[d.sanity._id]) n++; });
+  cruce.soloExcel.forEach(p => { if (decisionCreate[p.descripcion]) n++; });
   return n;
 }

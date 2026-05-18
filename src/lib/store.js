@@ -30,7 +30,20 @@ export const useCartStore = create(
         if (existing) {
           set({ items: items.map(i => i._id === product._id ? { ...i, qty: i.qty + 1 } : i) });
         } else {
-          set({ items: [...items, { ...product, qty: 1 }] });
+          // Capturar el precio efectivo (calculado o manual) en el momento de agregar.
+          // Si el producto se agregó con `precio` ya seteado por el caller, respetar ese valor.
+          // Si no, derivarlo de costoUSD/precio usando la config actual.
+          let precioEfectivo = product.precio;
+          if (product.costoUSD && !precioEfectivo) {
+            // Cálculo inline para no depender de useTasaStore aquí (sería circular)
+            const t = useTasaStore.getState();
+            const bcv = t.tasa, interna = t.tasaInterna;
+            if (bcv && interna) {
+              const margen = product.costoUSD < t.umbralCashea ? t.margenCasheaBajo : t.margenCasheaAlto;
+              precioEfectivo = Math.round(product.costoUSD * (1 + margen) * (interna / bcv) * 100) / 100;
+            }
+          }
+          set({ items: [...items, { ...product, precio: precioEfectivo, qty: 1 }] });
         }
       },
 
@@ -112,16 +125,53 @@ export const useUIStore = create((set) => ({
   closeAll: () => set({ cartOpen: false, aiOpen: false, mobileMenuOpen: false }),
 }));
 
-// Tasa de cambio global
-export const useTasaStore = create((set) => ({
-  tasa: null,         // número: Bs. por $1
-  mostrarBs: true,    // mostrar precio en Bs.
-  label: 'Bs.',       // etiqueta de moneda
+// Configuración global: tasas + márgenes
+// Se carga una vez al inicio desde Sanity y queda disponible para los componentes.
+export const useTasaStore = create((set, get) => ({
+  // Tasas
+  tasa: null,              // Bs. por $1 (BCV) — usado para mostrar en Bs.
+  tasaInterna: null,       // Bs. por $1 (interna) — usado en la fórmula
+  // Márgenes (con defaults conservadores)
+  margenCasheaBajo: 0.44,
+  margenCasheaAlto: 0.34,
+  umbralCashea:     100,
+  margenKrece:      0.20,
+  // Display
+  mostrarBs: true,
+  label: 'Bs.',
   loaded: false,
+
+  setConfig: (config) => set({
+    tasa:             config.tasaCambio || null,
+    tasaInterna:      config.tasaInterna || null,
+    margenCasheaBajo: config.margenCasheaBajo ?? 0.44,
+    margenCasheaAlto: config.margenCasheaAlto ?? 0.34,
+    umbralCashea:     config.umbralCashea ?? 100,
+    margenKrece:      config.margenKrece ?? 0.20,
+    mostrarBs:        config.mostrarBs !== false,
+    label:            config.labelMoneda || 'Bs.',
+    loaded: true,
+  }),
+
+  // Retro-compat: la firma anterior se mantiene por si la usa algún sitio
   setTasa: (tasa, mostrarBs, label) => set({ tasa, mostrarBs, label, loaded: true }),
-  // Helper: convierte $ a Bs. string
+
+  // Devuelve el objeto config en la forma que espera lib/precios.js
+  getConfigPrecios: () => {
+    const s = get();
+    return {
+      tasaCambio:       s.tasa,
+      tasaInterna:      s.tasaInterna,
+      margenCasheaBajo: s.margenCasheaBajo,
+      margenCasheaAlto: s.margenCasheaAlto,
+      umbralCashea:     s.umbralCashea,
+      margenKrece:      s.margenKrece,
+    };
+  },
+
+  // Helper: convierte $ a Bs. string (mantiene la API antigua)
   convertir: (precioUSD) => {
-    const { tasa, mostrarBs, label } = useTasaStore.getState();
+    const { tasa, mostrarBs, label } = get();
     if (!mostrarBs || !tasa || !precioUSD) return null;
     const bs = (precioUSD * tasa).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return label + ' ' + bs;

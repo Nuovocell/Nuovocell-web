@@ -18,7 +18,7 @@ export const queries = {
     *[_type == "producto"] | order(orden asc) {
       _id,
       nombre,
-      slug,
+      "slug": slug.current,
       categoria,
       marca,
       descripcion,

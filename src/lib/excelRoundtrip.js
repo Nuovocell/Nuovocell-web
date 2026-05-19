@@ -13,7 +13,22 @@ import { generarSlug, inferirMarca } from './excelParser';
 const MARCAS_VALIDAS = ['Apple', 'Samsung', 'Xiaomi / Redmi', 'Honor', 'Infinix', 'Tecno', 'Itel', 'Huawei', 'Dell', 'HP', 'Lenovo', 'Otro'];
 const CATEGORIAS_VALIDAS = ['smartphones', 'laptops', 'accesorios', 'tablets', 'internet', 'usados', 'repuestos', 'filamentos'];
 
-export const COLUMNAS = [
+// Etiquetas visibles para el equipo
+export const CATEGORIA_LABEL = {
+  smartphones: 'Smartphones',
+  laptops:     'Laptops',
+  accesorios:  'Accesorios',
+  tablets:     'Tablets',
+  internet:    'Internet Portátil',
+  usados:      'Usados Certificados',
+  repuestos:   'Repuestos',
+  filamentos:  'Filamentos',
+};
+
+export { CATEGORIAS_VALIDAS };
+
+// Columnas para Excel COMPLETO (5 columnas incluye categoría)
+export const COLUMNAS_COMPLETO = [
   { key: '_id',        header: 'ID (no editar)', width: 22, readonly: true },
   { key: 'nombre',     header: 'Nombre',         width: 42, required: true },
   { key: 'categoria',  header: 'Categoría',      width: 18, required: true, dropdown: CATEGORIAS_VALIDAS },
@@ -21,42 +36,85 @@ export const COLUMNAS = [
   { key: 'disponible', header: 'Disponible',     width: 12, tipo: 'bool', default: true },
 ];
 
+// Columnas para Excel POR CATEGORÍA (4 columnas, sin categoría)
+export const COLUMNAS_CATEGORIA = [
+  { key: '_id',        header: 'ID (no editar)', width: 22, readonly: true },
+  { key: 'nombre',     header: 'Nombre',         width: 42, required: true },
+  { key: 'precio',     header: 'Precio (USD)',   width: 14, tipo: 'number' },
+  { key: 'disponible', header: 'Disponible',     width: 12, tipo: 'bool', default: true },
+];
+
+// Compat: lo que se exportaba antes
+export const COLUMNAS = COLUMNAS_COMPLETO;
+
 // ============== GENERAR ==============
 
-export function generarExcelCatalogo(productos) {
+/**
+ * Genera el Excel.
+ * @param {Array} productos - lista completa
+ * @param {Object} opts - { categoria?: string }
+ *   Si categoria viene, filtra productos de esa categoría y omite la columna Categoría.
+ */
+export function generarExcelCatalogo(productos, opts = {}) {
   const XLSX = window.XLSX;
   if (!XLSX) throw new Error('SheetJS no cargado');
 
-  const headers = COLUMNAS.map(c => c.header);
-  const rows = productos.map(p => COLUMNAS.map(c => productoToCell(p, c)));
+  const { categoria } = opts;
+  const cols = categoria ? COLUMNAS_CATEGORIA : COLUMNAS_COMPLETO;
+  const lista = categoria
+    ? productos.filter(p => p.categoria === categoria)
+    : productos;
+
+  const headers = cols.map(c => c.header);
+  const rows = lista.map(p => cols.map(c => productoToCell(p, c)));
 
   const aoa = [headers, ...rows];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = COLUMNAS.map(c => ({ wch: c.width }));
+  ws['!cols'] = cols.map(c => ({ wch: c.width }));
   ws['!freeze'] = { xSplit: 0, ySplit: 1 };
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Productos');
 
   // Pestaña con instrucciones
+  const tituloAyuda = categoria
+    ? `INSTRUCCIONES — ${CATEGORIA_LABEL[categoria] || categoria}`
+    : 'INSTRUCCIONES — Catálogo completo Nuovocell';
+
   const ayuda = [
-    ['INSTRUCCIONES — Catálogo Nuovocell'],
+    [tituloAyuda],
     [''],
     ['CÓMO EDITAR:'],
     ['  1. NO modifiques la columna "ID (no editar)". Esos códigos identifican cada producto.'],
     ['  2. Para AGREGAR un producto: agrega una fila al final, deja el ID vacío.'],
     ['  3. Para OCULTAR un producto: borra la fila completa, o cambia "Disponible" a "No".'],
-    ['  4. Para MODIFICAR: edita Nombre, Categoría, Precio o Disponible.'],
+    ['  4. Para MODIFICAR: edita Nombre, Precio o Disponible.'],
     [''],
-    ['CATEGORÍAS VÁLIDAS:'],
-    ...CATEGORIAS_VALIDAS.map(c => ['  ' + c]),
-    [''],
+  ];
+
+  if (categoria) {
+    ayuda.push(
+      [`Este Excel contiene SOLO productos de la categoría: ${CATEGORIA_LABEL[categoria] || categoria}`],
+      ['Los productos nuevos que agregues quedan automáticamente en esta categoría.'],
+      ['Si quieres editar otras categorías, descarga el Excel correspondiente.'],
+      [''],
+    );
+  } else {
+    ayuda.push(
+      ['CATEGORÍAS VÁLIDAS (escribir exacto):'],
+      ...CATEGORIAS_VALIDAS.map(c => ['  ' + c]),
+      [''],
+    );
+  }
+
+  ayuda.push(
     ['DISPONIBLE:  Sí = aparece en la web  |  No = oculto'],
     [''],
     ['PRECIO: solo el número en USD. Ejemplos válidos: 199.99, 199,99, $199, 1.234,56'],
     [''],
     ['IMPORTANTE: si te equivocas no se borra nada, solo se oculta. El equipo web puede añadir imágenes en Sanity después.'],
-  ];
+  );
+
   const wsAyuda = XLSX.utils.aoa_to_sheet(ayuda);
   wsAyuda['!cols'] = [{ wch: 90 }];
   XLSX.utils.book_append_sheet(wb, wsAyuda, 'Instrucciones');
@@ -92,22 +150,26 @@ export function parseExcelCatalogo(wb) {
   }
 
   const headers = aoa[headerRowIdx].map(h => String(h || '').trim());
+
+  // Determinar formato: completo (con categoría) o por categoría (sin)
+  const tieneCategoria = headers.some(h => matchHeader(h, 'Categoría'));
+  const cols = tieneCategoria ? COLUMNAS_COMPLETO : COLUMNAS_CATEGORIA;
+  const modo = tieneCategoria ? 'completo' : 'categoria';
+
   const colIdx = {};
-  for (const col of COLUMNAS) {
+  for (const col of cols) {
     const idx = headers.findIndex(h => matchHeader(h, col.header));
     if (idx !== -1) colIdx[col.key] = idx;
   }
 
   const errores = [];
-  if (colIdx.nombre === undefined)    errores.push('Falta columna "Nombre" en el Excel');
-  if (colIdx.categoria === undefined) errores.push('Falta columna "Categoría" en el Excel');
+  if (colIdx.nombre === undefined) errores.push('Falta columna "Nombre" en el Excel');
 
   const rows = [];
   for (let i = headerRowIdx + 1; i < aoa.length; i++) {
     const raw = aoa[i];
     if (!raw || !raw.some(c => c !== null && c !== undefined && String(c).trim() !== '')) continue;
 
-    // Saltar filas sin ID Y sin nombre (hints residuales)
     const idVal  = colIdx._id    !== undefined ? raw[colIdx._id]    : null;
     const nomVal = colIdx.nombre !== undefined ? raw[colIdx.nombre] : null;
     const sinId     = !idVal  || String(idVal).trim() === '';
@@ -115,7 +177,7 @@ export function parseExcelCatalogo(wb) {
     if (sinId && sinNombre) continue;
 
     const r = {};
-    for (const col of COLUMNAS) {
+    for (const col of cols) {
       const idx = colIdx[col.key];
       if (idx === undefined) continue;
       r[col.key] = normalizarValor(raw[idx], col);
@@ -124,7 +186,7 @@ export function parseExcelCatalogo(wb) {
     rows.push(r);
   }
 
-  return { rows, headers, colIdx, errores };
+  return { rows, headers, colIdx, errores, modo };
 }
 
 function matchHeader(actual, esperado) {
@@ -189,7 +251,16 @@ export function parseNumeroFlexible(v) {
 
 // ============== ANALIZAR ==============
 
-export function analizarCambios(rowsExcel, productosSanity) {
+/**
+ * Analiza diferencias entre Excel y catálogo Sanity.
+ * @param {Array} rowsExcel
+ * @param {Array} productosSanity
+ * @param {Object} opts
+ *   - categoria: si viene, modo categoría. Productos faltantes solo dentro de esa cat.
+ */
+export function analizarCambios(rowsExcel, productosSanity, opts = {}) {
+  const { categoria } = opts;
+
   const sanityIdx = new Map();
   for (const p of productosSanity) sanityIdx.set(p._id, p);
 
@@ -215,14 +286,21 @@ export function analizarCambios(rowsExcel, productosSanity) {
       errores.push({ fila: r._rowIndex, msg: 'Falta nombre' });
       continue;
     }
-    if (!r.categoria) {
-      errores.push({ fila: r._rowIndex, msg: `Falta categoría en "${r.nombre}"` });
-      continue;
-    }
-    const cat = String(r.categoria).trim().toLowerCase();
-    if (!CATEGORIAS_VALIDAS.includes(cat)) {
-      errores.push({ fila: r._rowIndex, msg: `Categoría inválida "${r.categoria}" en "${r.nombre}". Válidas: ${CATEGORIAS_VALIDAS.join(', ')}` });
-      continue;
+
+    // Categoría: viene del Excel (modo completo) o fijada por opts (modo categoría)
+    let cat;
+    if (categoria) {
+      cat = categoria; // modo categoría: viene fija
+    } else {
+      if (!r.categoria) {
+        errores.push({ fila: r._rowIndex, msg: `Falta categoría en "${r.nombre}"` });
+        continue;
+      }
+      cat = String(r.categoria).trim().toLowerCase();
+      if (!CATEGORIAS_VALIDAS.includes(cat)) {
+        errores.push({ fila: r._rowIndex, msg: `Categoría inválida "${r.categoria}" en "${r.nombre}". Válidas: ${CATEGORIAS_VALIDAS.join(', ')}` });
+        continue;
+      }
     }
     r.categoria = cat;
 
@@ -234,14 +312,23 @@ export function analizarCambios(rowsExcel, productosSanity) {
       const id = String(r._id);
       idsEnExcel.add(id);
       const actual = sanityIdx.get(id);
+
+      // SAFEGUARD modo categoría: el ID debe pertenecer a la categoría del Excel
+      if (categoria && actual.categoria !== categoria) {
+        errores.push({
+          fila: r._rowIndex,
+          msg: `"${actual.nombre}" no es de la categoría ${CATEGORIA_LABEL[categoria] || categoria}. No se puede mover desde aquí.`
+        });
+        continue;
+      }
+
       const sets = {};
       const unsets = [];
       const cambios = {};
 
       if (r.nombre !== actual.nombre) { sets.nombre = r.nombre; cambios.nombre = true; }
-      if (r.categoria !== actual.categoria) { sets.categoria = r.categoria; cambios.categoria = true; }
+      if (cat !== actual.categoria)   { sets.categoria = cat; cambios.categoria = true; }
 
-      // Precio manual: actualizar siempre que cambie
       if (tienePrecio) {
         if (round2(precio) !== round2(actual.precio)) {
           sets.precio = round2(precio);
@@ -252,8 +339,7 @@ export function analizarCambios(rowsExcel, productosSanity) {
         cambios.precio = true;
       }
 
-      // Disponible
-      const nuevoDisp = r.disponible === null ? true : !!r.disponible;
+      const nuevoDisp  = r.disponible === null ? true : !!r.disponible;
       const actualDisp = actual.disponible === undefined ? true : !!actual.disponible;
       if (nuevoDisp !== actualDisp) {
         sets.disponible = nuevoDisp;
@@ -265,9 +351,7 @@ export function analizarCambios(rowsExcel, productosSanity) {
           _id: id,
           nombreActual: actual.nombre,
           fila: r._rowIndex,
-          sets,
-          unsets,
-          cambios,
+          sets, unsets, cambios,
         });
       }
     } else {
@@ -283,7 +367,7 @@ export function analizarCambios(rowsExcel, productosSanity) {
         _type: 'producto',
         nombre: r.nombre,
         slug: { _type: 'slug', current: slug },
-        categoria: r.categoria,
+        categoria: cat,
       };
       if (marca && MARCAS_VALIDAS.includes(marca)) doc.marca = marca;
       if (tienePrecio) doc.precio = round2(precio);
@@ -293,9 +377,12 @@ export function analizarCambios(rowsExcel, productosSanity) {
     }
   }
 
-  // Faltantes
+  // FALTANTES: en modo categoría, solo productos de esa categoría
   const faltantes = [];
-  for (const p of productosSanity) {
+  const universoFaltantes = categoria
+    ? productosSanity.filter(p => p.categoria === categoria)
+    : productosSanity;
+  for (const p of universoFaltantes) {
     if (!idsEnExcel.has(p._id) && p.disponible !== false) {
       faltantes.push({ _id: p._id, nombre: p.nombre });
     }

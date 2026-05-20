@@ -4,7 +4,8 @@ import { client, queries } from '../lib/sanity';
 import {
   generarExcelCatalogo, descargarWorkbook,
   parseExcelCatalogo, analizarCambios,
-  CATEGORIA_LABEL, CATEGORIAS_VALIDAS,
+  TIPO_COMPLETO, TIPO_ANDROID,
+  CATEGORIA_LABEL,
 } from '../lib/excelRoundtrip';
 import './AdminTasa.css';
 
@@ -20,7 +21,7 @@ export default function AdminProductos() {
   const [stage, setStage] = useState('idle');
   const [analisis, setAnalisis] = useState(null);
   const [warningOcultar, setWarningOcultar] = useState(false);
-  const [contexto, setContexto] = useState(null); // { categoria: string | null }
+  const [contexto, setContexto] = useState(null); // { tipo }
   const [password, setPassword] = useState('');
   const [applyMsg, setApplyMsg] = useState(null);
 
@@ -40,30 +41,28 @@ export default function AdminProductos() {
     });
     client.fetch(CONFIG_QUERY).then(d => {
       setTasas({ interna: d?.tasaInterna || null, bcv: d?.tasaCambio || null });
-    }).catch(() => { /* no crítico */ });
+    }).catch(() => {});
   }, []);
 
-  const handleDescargar = (categoria = null) => {
+  const handleDescargar = (tipo) => {
     if (!productos || !sheetReady) return;
     try {
-      const opts = { tasaInterna: tasas.interna, tasaBCV: tasas.bcv };
-      if (categoria) opts.categoria = categoria;
-      const wb = generarExcelCatalogo(productos, opts);
+      const wb = generarExcelCatalogo(productos, { tipo, tasaInterna: tasas.interna, tasaBCV: tasas.bcv });
       const fecha = new Date().toISOString().slice(0, 10);
-      const sufijo = categoria ? `-${categoria}` : '';
+      const sufijo = tipo === TIPO_ANDROID ? '-android' : '-completo';
       descargarWorkbook(wb, `catalogo-nuovocell${sufijo}-${fecha}.xlsx`);
     } catch (e) {
       setError('Error generando Excel: ' + e.message);
     }
   };
 
-  const handleFile = useCallback(async (file, categoria = null) => {
+  const handleFile = useCallback(async (file, tipo) => {
     if (!file) return;
     if (!window.XLSX) { setError('Librería de Excel no lista'); return; }
     if (!productos) { setError('Catálogo aún cargando, espera unos segundos'); return; }
     setError(null);
     setStage('parsing');
-    setContexto({ categoria });
+    setContexto({ tipo });
 
     try {
       const buf = await file.arrayBuffer();
@@ -75,26 +74,21 @@ export default function AdminProductos() {
         return;
       }
 
-      // Validar coherencia: si pedimos subida por categoría pero el Excel parece ser completo,
-      // o viceversa, avisar
-      if (categoria && p.modo === 'completo') {
-        setError(`Subiste un Excel completo en el panel de ${CATEGORIA_LABEL[categoria] || categoria}. Por seguridad, descarga el Excel correcto y vuelve a intentar — o usa el botón de "Catálogo completo".`);
-        setStage('idle');
-        return;
-      }
-      if (!categoria && p.modo === 'categoria') {
-        setError('El Excel parece ser de una categoría específica (no tiene columna Categoría). Por favor súbelo al panel correspondiente.');
+      // Validar coherencia: el tipo elegido debe matchear el tipo del Excel
+      if (p.tipo !== tipo) {
+        const elTipo = (t) => t === TIPO_ANDROID ? 'Android' : 'catálogo completo';
+        setError(`Subiste un Excel de ${elTipo(p.tipo)} en el panel de ${elTipo(tipo)}. Por seguridad, súbelo al panel correcto.`);
         setStage('idle');
         return;
       }
 
-      const a = analizarCambios(p.rows, productos, categoria ? { categoria } : {});
+      const a = analizarCambios(p.rows, productos, { tipo });
       setAnalisis(a);
 
-      // Safeguard ocultar: si va a ocultar más de la mitad del universo relevante
-      const universo = categoria
-        ? productos.filter(x => x.categoria === categoria && x.disponible !== false)
-        : productos.filter(x => x.disponible !== false);
+      // Safeguard: > 50% de ocultar
+      const universo = tipo === TIPO_ANDROID
+        ? productos.filter(x => x.categoria === 'smartphones' && x.disponible !== false)
+        : productos.filter(x => x.categoria !== 'smartphones' && x.disponible !== false);
       const ratio = a.faltantes.length / Math.max(universo.length, 1);
       setWarningOcultar(ratio >= 0.5);
 
@@ -105,14 +99,14 @@ export default function AdminProductos() {
     }
   }, [productos]);
 
-  const onDrop = (categoria) => (e) => {
+  const onDrop = (tipo) => (e) => {
     e.preventDefault();
     const file = e.dataTransfer?.files?.[0];
-    if (file) handleFile(file, categoria);
+    if (file) handleFile(file, tipo);
   };
-  const onPickFile = (categoria) => (e) => {
+  const onPickFile = (tipo) => (e) => {
     const file = e.target.files[0];
-    if (file) handleFile(file, categoria);
+    if (file) handleFile(file, tipo);
   };
 
   const handleApply = async () => {
@@ -161,19 +155,13 @@ export default function AdminProductos() {
     setApplyMsg(null);
   };
 
-  // Conteo por categoría (para mostrar en cada card)
-  const conteoPorCat = {};
-  if (productos) {
-    for (const p of productos) {
-      conteoPorCat[p.categoria] = (conteoPorCat[p.categoria] || 0) + 1;
-    }
-  }
-
-  // ============ RENDER ============
+  // Conteos
+  const productosCompleto = productos ? productos.filter(p => p.categoria !== 'smartphones').length : 0;
+  const productosAndroid  = productos ? productos.filter(p => p.categoria === 'smartphones').length : 0;
 
   return (
     <div className="admin-tasa">
-      <div className="admin-tasa__card" style={{ maxWidth: 960 }}>
+      <div className="admin-tasa__card" style={{ maxWidth: 920 }}>
         <div className="admin-tasa__logo">
           <img src="/logos/nuovocell-logo.png" alt="Nuovocell" />
         </div>
@@ -187,43 +175,44 @@ export default function AdminProductos() {
         {stage === 'idle' && (
           <>
             <div style={{ background: '#F7F9FB', borderRadius: 8, padding: 16, marginBottom: 20, fontSize: 13, lineHeight: 1.5, color: '#444' }}>
-              <strong style={{ color: '#222' }}>Cómo funciona:</strong> descarga el Excel, edítalo en tu computadora, súbelo de vuelta. Puedes trabajar con todo el catálogo o solo con una categoría a la vez.
+              <strong style={{ color: '#222' }}>Cómo funciona:</strong> hay dos Excel diferentes según el tipo de producto, cada uno con su propia fórmula de precio. Descarga, edita y sube.
             </div>
 
-            {/* Catálogo completo */}
-            <SeccionCatalogo titulo="Catálogo completo">
-              <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-                <button onClick={() => handleDescargar(null)} disabled={!productos || !sheetReady}
-                  style={btnDescargarStyle}>
-                  📥 Descargar todo
-                  <span style={subBtnTxt}>{productos ? `${productos.length} productos` : '...'}</span>
-                </button>
-                <DropZone onDrop={onDrop(null)} onPickFile={onPickFile(null)} id="dz-all" />
-              </div>
-            </SeccionCatalogo>
+            <Tarjeta
+              titulo="Catálogo completo"
+              descripcion="Todos los productos EXCEPTO Android (iPhone, Laptops, Tablets, Accesorios, Internet, etc.)"
+              formula="Precio = PVP TIENDA × 1.14 × INTERNA / BCV"
+              conteo={productosCompleto}
+              disabled={!productos || !sheetReady}
+              onDescargar={() => handleDescargar(TIPO_COMPLETO)}
+              onDrop={onDrop(TIPO_COMPLETO)}
+              onPickFile={onPickFile(TIPO_COMPLETO)}
+              inputId="dz-completo"
+              color="azul"
+            />
 
-            {/* Por categoría */}
-            <div style={{ marginTop: 16, marginBottom: 8, fontSize: 13, color: '#666' }}>
-              <strong style={{ color: '#222' }}>O por categoría:</strong>
-            </div>
+            <div style={{ height: 12 }} />
 
-            {CATEGORIAS_VALIDAS.map(cat => {
-              const n = conteoPorCat[cat] || 0;
-              return (
-                <SeccionCatalogo key={cat} titulo={CATEGORIA_LABEL[cat]} compacto>
-                  <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
-                    <button onClick={() => handleDescargar(cat)} disabled={!productos || !sheetReady || n === 0}
-                      style={btnDescargarStyle}>
-                      📥 Descargar
-                      <span style={subBtnTxt}>{n} {n === 1 ? 'producto' : 'productos'}</span>
-                    </button>
-                    <DropZone onDrop={onDrop(cat)} onPickFile={onPickFile(cat)} id={`dz-${cat}`} />
-                  </div>
-                </SeccionCatalogo>
-              );
-            })}
+            <Tarjeta
+              titulo="Android"
+              descripcion="Solo Smartphones Android (sin iPhone)"
+              formula="Precio = (si COSTO < $100: ×1.44, si no: ×1.34) × INTERNA / BCV"
+              conteo={productosAndroid}
+              disabled={!productos || !sheetReady}
+              onDescargar={() => handleDescargar(TIPO_ANDROID)}
+              onDrop={onDrop(TIPO_ANDROID)}
+              onPickFile={onPickFile(TIPO_ANDROID)}
+              inputId="dz-android"
+              color="verde"
+            />
 
             {!sheetReady && <p style={hintStyle}>Cargando librería de Excel...</p>}
+
+            {tasas.bcv && tasas.interna && (
+              <p style={{ ...hintStyle, marginTop: 20 }}>
+                Tasas actuales — INTERNA: Bs. {tasas.interna} · BCV: Bs. {tasas.bcv}
+              </p>
+            )}
           </>
         )}
 
@@ -233,11 +222,8 @@ export default function AdminProductos() {
 
         {stage === 'preview' && analisis && (
           <>
-            {/* Indicador de qué subida es */}
             <div style={{ background: '#E6F1FB', color: '#0C447C', padding: '8px 14px', borderRadius: 6, marginBottom: 16, fontSize: 13 }}>
-              {contexto?.categoria
-                ? <>Subida de categoría: <strong>{CATEGORIA_LABEL[contexto.categoria]}</strong></>
-                : <>Subida del <strong>catálogo completo</strong></>}
+              Subida de: <strong>{contexto?.tipo === TIPO_ANDROID ? 'Android' : 'Catálogo completo'}</strong>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, marginBottom: 20 }}>
@@ -252,7 +238,7 @@ export default function AdminProductos() {
                 background: '#FEEBE6', border: '1px solid #F4B4A1', color: '#882214',
                 padding: 12, borderRadius: 6, marginBottom: 16, fontSize: 13
               }}>
-                ⚠️ <strong>Atención:</strong> el Excel tiene menos de la mitad de productos respecto al total {contexto?.categoria ? `de ${CATEGORIA_LABEL[contexto.categoria]}` : ''}.
+                ⚠️ <strong>Atención:</strong> el Excel tiene menos de la mitad de productos respecto al universo actual.
                 Se van a ocultar <strong>{analisis.faltantes.length}</strong> productos. Revisa antes de aplicar.
               </div>
             )}
@@ -276,16 +262,16 @@ export default function AdminProductos() {
                     <th style={tdRight}>Precio nuevo</th>
                   </tr></thead>
                   <tbody>
-                    {analisis.updates.slice(0, 50).map(u => (
+                    {analisis.updates.slice(0, 100).map(u => (
                       <tr key={u._id}>
                         <td style={tdLeft}>{u.nombreActual}</td>
                         <td style={{ ...tdLeft, fontSize: 12, color: '#666' }}>{Object.keys(u.cambios).join(', ')}</td>
                         <td style={tdRight}>{u.sets.precio != null ? `$${u.sets.precio.toFixed(2)}` : '—'}</td>
                       </tr>
                     ))}
-                    {analisis.updates.length > 50 && (
+                    {analisis.updates.length > 100 && (
                       <tr><td colSpan={3} style={{ textAlign: 'center', color: '#888', fontSize: 12, padding: 8 }}>
-                        ...y {analisis.updates.length - 50} más
+                        ...y {analisis.updates.length - 100} más
                       </td></tr>
                     )}
                   </tbody>
@@ -302,18 +288,13 @@ export default function AdminProductos() {
                     <th style={tdRight}>Precio</th>
                   </tr></thead>
                   <tbody>
-                    {analisis.creates.slice(0, 50).map((c, i) => (
+                    {analisis.creates.slice(0, 100).map((c, i) => (
                       <tr key={i}>
                         <td style={tdLeft}>{c.doc.nombre}</td>
                         <td style={{ ...tdLeft, fontSize: 12 }}>{CATEGORIA_LABEL[c.doc.categoria] || c.doc.categoria}</td>
                         <td style={tdRight}>{c.doc.precio != null ? `$${c.doc.precio.toFixed(2)}` : '—'}</td>
                       </tr>
                     ))}
-                    {analisis.creates.length > 50 && (
-                      <tr><td colSpan={3} style={{ textAlign: 'center', color: '#888', fontSize: 12, padding: 8 }}>
-                        ...y {analisis.creates.length - 50} más
-                      </td></tr>
-                    )}
                   </tbody>
                 </table>
               </Section>
@@ -322,7 +303,7 @@ export default function AdminProductos() {
             {analisis.faltantes.length > 0 && (
               <Section title={`Productos que se ocultarán (${analisis.faltantes.length})`}>
                 <p style={{ fontSize: 12, color: '#888', margin: '0 0 8px' }}>
-                  Están en {contexto?.categoria ? `la categoría ${CATEGORIA_LABEL[contexto.categoria]}` : 'el catálogo'} pero no en el Excel. Quedarán ocultos (no se borran).
+                  Están en el catálogo pero no en el Excel. Quedarán ocultos (no se borran).
                 </p>
                 <div style={{ maxHeight: 180, overflowY: 'auto', fontSize: 13 }}>
                   {analisis.faltantes.map(f => (
@@ -374,37 +355,49 @@ export default function AdminProductos() {
 
 // ============== sub-componentes ==============
 
-function SeccionCatalogo({ titulo, compacto, children }) {
+function Tarjeta({ titulo, descripcion, formula, conteo, disabled, onDescargar, onDrop, onPickFile, inputId, color }) {
+  const bg = color === 'verde' ? '#EAF3DE' : '#E6F1FB';
+  const fg = color === 'verde' ? '#3B6D11' : '#0C447C';
+  const btn = color === 'verde' ? '#3B6D11' : '#1a73e8';
+
   return (
     <div style={{
-      border: '1px solid #e3e8ee', borderRadius: 8,
-      padding: compacto ? '10px 14px' : 14, marginBottom: 8,
-      background: 'white',
+      border: '1px solid ' + bg,
+      background: bg,
+      borderRadius: 10, padding: 16,
     }}>
-      <div style={{ fontWeight: 500, fontSize: compacto ? 13 : 14 }}>{titulo}</div>
-      {children}
-    </div>
-  );
-}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+        <div style={{ fontSize: 16, fontWeight: 600, color: fg }}>{titulo}</div>
+        <div style={{ fontSize: 12, color: fg, opacity: 0.8 }}>{conteo} productos</div>
+      </div>
+      <div style={{ fontSize: 12, color: '#444', marginBottom: 4 }}>{descripcion}</div>
+      <div style={{ fontSize: 11, color: '#666', fontFamily: 'monospace', marginBottom: 12 }}>{formula}</div>
 
-function DropZone({ onDrop, onPickFile, id }) {
-  return (
-    <div
-      onDragOver={e => e.preventDefault()}
-      onDrop={onDrop}
-      onClick={() => document.getElementById(id).click()}
-      style={{
-        flex: 1, border: '1px dashed #ccd', borderRadius: 6,
-        padding: '8px 12px', cursor: 'pointer', background: '#fafbfc',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: 12, color: '#666', textAlign: 'center', minHeight: 38,
-      }}>
-      📤 Subir archivo editado
-      <input
-        id={id} type="file" accept=".xlsx,.xls"
-        onChange={onPickFile}
-        style={{ display: 'none' }}
-      />
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button onClick={onDescargar} disabled={disabled || conteo === 0}
+          style={{
+            flex: 1, padding: '10px 14px', borderRadius: 6,
+            border: 'none', background: btn, color: 'white',
+            fontFamily: 'inherit', fontSize: 13, cursor: disabled ? 'default' : 'pointer',
+            opacity: (disabled || conteo === 0) ? 0.4 : 1,
+          }}>
+          📥 Descargar
+        </button>
+        <div
+          onDragOver={e => e.preventDefault()}
+          onDrop={onDrop}
+          onClick={() => document.getElementById(inputId).click()}
+          style={{
+            flex: 1, border: '1px dashed #aaa', borderRadius: 6,
+            padding: '8px 12px', cursor: 'pointer', background: 'rgba(255,255,255,0.6)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 12, color: '#444',
+          }}>
+          📤 Subir editado
+          <input id={inputId} type="file" accept=".xlsx,.xls"
+            onChange={onPickFile} style={{ display: 'none' }} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -439,17 +432,7 @@ function Section({ title, children, bad }) {
   );
 }
 
-// ============== estilos ==============
-
 const tableStyle = { width: '100%', fontSize: 13, borderCollapse: 'collapse' };
 const tdLeft = { textAlign: 'left', padding: '4px 6px' };
 const tdRight = { textAlign: 'right', padding: '4px 6px' };
 const hintStyle = { fontSize: 12, color: '#999', textAlign: 'center', marginTop: 12 };
-
-const btnDescargarStyle = {
-  flex: 1, padding: '10px 14px', borderRadius: 6,
-  border: 'none', background: '#1a73e8', color: 'white',
-  fontFamily: 'inherit', fontSize: 13, cursor: 'pointer', textAlign: 'center',
-  display: 'flex', flexDirection: 'column', justifyContent: 'center',
-};
-const subBtnTxt = { display: 'block', fontSize: 11, opacity: 0.85, marginTop: 2, fontWeight: 'normal' };

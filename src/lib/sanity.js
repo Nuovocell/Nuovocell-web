@@ -28,6 +28,7 @@ export const queries = {
       esNuevo,
       esOferta,
       precio,
+      pvpTienda,
       costoUSD,
       precioAnterior,
       orden,

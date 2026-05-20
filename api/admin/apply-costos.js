@@ -4,16 +4,16 @@ const DATASET = 'production';
 const API_V = '2024-01-01';
 
 const MARCAS_VALIDAS = ['Apple', 'Samsung', 'Xiaomi / Redmi', 'Honor', 'Infinix', 'Tecno', 'Itel', 'Huawei', 'Dell', 'HP', 'Lenovo', 'Otro'];
-const CATEGORIAS_VALIDAS = ['smartphones', 'laptops', 'accesorios', 'tablets', 'internet', 'usados', 'repuestos', 'filamentos'];
+const CATEGORIAS_VALIDAS = ['iphone', 'smartphones', 'laptops', 'accesorios', 'tablets', 'internet', 'usados', 'repuestos', 'filamentos'];
 
 const CAMPOS_PERMITIDOS_SET = new Set([
   'nombre', 'slug', 'categoria', 'marca', 'descripcion',
-  'costoUSD', 'precio', 'precioAnterior',
+  'costoUSD', 'precio', 'precioAnterior', 'pvpTienda',
   'disponible', 'destacado', 'esOferta', 'esNuevo',
   'orden',
 ]);
 const CAMPOS_PERMITIDOS_UNSET = new Set([
-  'marca', 'descripcion', 'costoUSD', 'precio', 'precioAnterior',
+  'marca', 'descripcion', 'costoUSD', 'precio', 'precioAnterior', 'pvpTienda',
 ]);
 
 module.exports = async function handler(req, res) {
@@ -77,7 +77,7 @@ module.exports = async function handler(req, res) {
       if (k === 'categoria' && v && !CATEGORIAS_VALIDAS.includes(v)) {
         errors.push(`Categoría inválida en ${u._id}: ${v}`); continue;
       }
-      if (k === 'costoUSD' || k === 'precio' || k === 'precioAnterior') {
+      if (k === 'costoUSD' || k === 'precio' || k === 'precioAnterior' || k === 'pvpTienda') {
         const n = parseFloat(v);
         if (!isFinite(n) || n < 0 || n > 100000) {
           errors.push(`${k} inválido en ${u._id}: ${v}`); continue;
@@ -198,7 +198,7 @@ function validarCreateFull(doc, slugsEnBatch) {
   };
   if (doc.marca && MARCAS_VALIDAS.includes(doc.marca)) clean.marca = doc.marca;
   if (doc.descripcion) clean.descripcion = String(doc.descripcion);
-  for (const k of ['costoUSD', 'precio', 'precioAnterior']) {
+  for (const k of ['costoUSD', 'precio', 'precioAnterior', 'pvpTienda']) {
     if (doc[k] !== undefined && doc[k] !== null) {
       const n = parseFloat(doc[k]);
       if (isFinite(n) && n >= 0 && n <= 100000) clean[k] = round2(n);

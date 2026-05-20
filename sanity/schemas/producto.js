@@ -22,7 +22,8 @@ export default {
       type: 'string',
       options: {
         list: [
-          { title: 'Smartphones',          value: 'smartphones' },
+          { title: 'iPhone',               value: 'iphone' },
+          { title: 'Smartphones (Android)', value: 'smartphones' },
           { title: 'Laptops',              value: 'laptops' },
           { title: 'Accesorios',           value: 'accesorios' },
           { title: 'Tablets',              value: 'tablets' },
@@ -89,6 +90,12 @@ export default {
       title: 'Precio (USD) — manual',
       type: 'number',
       description: 'Precio fijo en USD. Solo se usa si "Costo en USD" está vacío.',
+    },
+    {
+      name: 'pvpTienda',
+      title: 'PVP TIENDA (USD)',
+      type: 'number',
+      description: 'Precio físico de la tienda en USD. Usado por la fórmula de iPhone y Laptops en el Excel.',
     },
     {
       name: 'precioAnterior',

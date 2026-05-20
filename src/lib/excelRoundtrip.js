@@ -1,11 +1,15 @@
 /**
- * Excel Round-Trip Nuovocell — SIMPLE
- * Columnas: ID (no editar), Nombre, Categoría, Precio, Disponible
+ * Excel Round-Trip Nuovocell — Dos documentos
+ * --------------------------------------------
  *
- * - Precio manual (no fórmula)
- * - Categoría obligatoria con dropdown
- * - Productos faltantes en el Excel → se ocultan (no se borran)
- * - Si el equipo cambia los IDs a 1,2,3... el sistema detecta el error y aborta
+ * 1. CATÁLOGO COMPLETO: todo menos Android (iPhone, Laptops, Tablets, Accesorios,
+ *    Internet, Usados, Repuestos, Filamentos)
+ *    Fórmula uniforme: ROUND(PVP × 1.14 × INTERNA / BCV, 0)
+ *    Columna base: PVP TIENDA (campo Sanity: pvpTienda)
+ *
+ * 2. ANDROID: solo categoría smartphones
+ *    Fórmula: ROUND(IF(COSTO < 100, COSTO × 1.44, COSTO × 1.34) × INTERNA / BCV, 0)
+ *    Columna base: COSTO (campo Sanity: costoUSD)
  */
 
 import { generarSlug, inferirMarca } from './excelParser';
@@ -13,7 +17,7 @@ import { generarSlug, inferirMarca } from './excelParser';
 const MARCAS_VALIDAS = ['Apple', 'Samsung', 'Xiaomi / Redmi', 'Honor', 'Infinix', 'Tecno', 'Itel', 'Huawei', 'Dell', 'HP', 'Lenovo', 'Otro'];
 const CATEGORIAS_VALIDAS = ['iphone', 'smartphones', 'laptops', 'accesorios', 'tablets', 'internet', 'usados', 'repuestos', 'filamentos'];
 
-// Etiquetas visibles para el equipo
+// Etiquetas visibles
 export const CATEGORIA_LABEL = {
   iphone:      'iPhone',
   smartphones: 'Smartphones (Android)',
@@ -26,161 +30,170 @@ export const CATEGORIA_LABEL = {
   filamentos:  'Filamentos',
 };
 
-// Categorías que usan fórmula (PVP TIENDA × 1.14 × INTERNA/BCV)
-const CATEGORIAS_CON_FORMULA = new Set(['iphone', 'laptops']);
-
-// PVP TIENDA por defecto cuando creamos el Excel sin datos previos (hipotético)
-const PVP_DEFAULT = 100;
-
 export { CATEGORIAS_VALIDAS };
+
+// La categoría Android va en su propio Excel; el resto va al "catálogo completo"
+const ES_ANDROID = (cat) => cat === 'smartphones';
+
+// Tipo de Excel
+export const TIPO_COMPLETO = 'completo'; // todo menos Android
+export const TIPO_ANDROID  = 'android';
+
+// Valores hipotéticos para columna base cuando no hay dato
+const PVP_DEFAULT   = 100;
+const COSTO_DEFAULT = 80;
 
 // ============== GENERAR ==============
 
 /**
- * Genera el Excel.
- * @param {Array} productos - lista completa
- * @param {Object} opts - { categoria?: string, tasaInterna?: number, tasaBCV?: number }
- *   - categoria: filtrar productos de esa categoría (Excel por categoría)
- *   - tasaInterna, tasaBCV: para la fórmula del Excel (iphone, laptops). Si no vienen
- *     y la categoría usa fórmula, se ponen valores hipotéticos.
+ * Genera el Excel del tipo solicitado.
+ * @param {Array} productos - todos los productos del catálogo
+ * @param {Object} opts
+ *   - tipo: 'completo' | 'android' (obligatorio)
+ *   - tasaInterna, tasaBCV: para mostrar en el Excel y calcular fallback
  */
 export function generarExcelCatalogo(productos, opts = {}) {
   const XLSX = window.XLSX;
   if (!XLSX) throw new Error('SheetJS no cargado');
 
-  const { categoria, tasaInterna, tasaBCV } = opts;
-  const conFormula = categoria && CATEGORIAS_CON_FORMULA.has(categoria);
+  const { tipo = TIPO_COMPLETO, tasaInterna, tasaBCV } = opts;
+  if (tipo !== TIPO_COMPLETO && tipo !== TIPO_ANDROID) {
+    throw new Error(`Tipo de Excel inválido: ${tipo}`);
+  }
 
-  // Tasas para la fórmula (con fallback hipotético)
   const interna = (tasaInterna && tasaInterna > 0) ? tasaInterna : 700;
   const bcv     = (tasaBCV && tasaBCV > 0) ? tasaBCV : 520.91;
 
-  const lista = categoria
-    ? productos.filter(p => p.categoria === categoria)
-    : productos;
+  const esAndroid = (tipo === TIPO_ANDROID);
 
-  // Definir columnas según el modo
-  // SIEMPRE incluimos PVP TIENDA editable; las que tienen fórmula además llevan INTERNA y BCV
+  // Filtrar productos
+  const lista = esAndroid
+    ? productos.filter(p => ES_ANDROID(p.categoria))
+    : productos.filter(p => !ES_ANDROID(p.categoria));
+
+  // Columnas
+  const headerCosto = esAndroid ? 'COSTO' : 'PVP TIENDA';
   const cols = [
-    { key: '_id',         header: 'ID (no editar)', width: 22 },
-    { key: 'nombre',      header: 'Nombre',         width: 42 },
+    { key: '_id',        header: 'ID (no editar)' },
+    { key: 'nombre',     header: 'Nombre' },
   ];
-  if (!categoria) {
-    cols.push({ key: 'categoria', header: 'Categoría', width: 22 });
+  if (!esAndroid) {
+    // En completo necesitamos saber la categoría
+    cols.push({ key: 'categoria', header: 'Categoría' });
   }
   cols.push(
-    { key: 'pvpTienda',   header: 'PVP TIENDA',     width: 12 },  // NUEVA columna E
-    { key: 'precio',      header: 'Precio (USD)',   width: 14 },  // calculado o manual
-    { key: 'disponible',  header: 'Disponible',     width: 12 },
+    { key: 'base',       header: headerCosto },       // pvpTienda o costoUSD según tipo
+    { key: 'precio',     header: 'Precio (USD)' },     // con fórmula
+    { key: 'disponible', header: 'Disponible' },
+    { key: 'interna',    header: 'INTERNA' },
+    { key: 'bcv',        header: 'BCV' },
   );
-  if (conFormula) {
-    cols.push(
-      { key: 'interna', header: 'INTERNA', width: 10 },
-      { key: 'bcv',     header: 'BCV',     width: 10 },
-    );
-  }
 
-  const headers = cols.map(c => c.header);
+  const widths = esAndroid
+    ? [22, 42, 12, 14, 12, 10, 10]
+    : [22, 42, 22, 12, 14, 12, 10, 10];
 
-  // Detectar índices de columna (para fórmulas referenciando otras columnas por letra)
-  const pvpColIdx    = cols.findIndex(c => c.key === 'pvpTienda');
-  const precioColIdx = cols.findIndex(c => c.key === 'precio');
+  // Localizar índices de columna para la fórmula
+  const baseColIdx    = cols.findIndex(c => c.key === 'base');
+  const precioColIdx  = cols.findIndex(c => c.key === 'precio');
   const internaColIdx = cols.findIndex(c => c.key === 'interna');
   const bcvColIdx     = cols.findIndex(c => c.key === 'bcv');
+  const baseLetter    = String.fromCharCode(65 + baseColIdx);
+  const internaLetter = String.fromCharCode(65 + internaColIdx);
+  const bcvLetter     = String.fromCharCode(65 + bcvColIdx);
 
-  // Función para convertir índice 0-based a letra de columna Excel
-  const colLetter = (i) => String.fromCharCode(65 + i);
+  // Headers
+  const headers = cols.map(c => c.header);
 
-  // Construir filas (datos)
+  // Filas
   const dataRows = lista.map((p, i) => {
-    const fila = 2 + i; // primera fila de datos en Excel
-    const pvpLetter     = colLetter(pvpColIdx);
-    const precioLetter  = colLetter(precioColIdx);
-    const internaLetter = internaColIdx >= 0 ? colLetter(internaColIdx) : null;
-    const bcvLetter     = bcvColIdx >= 0 ? colLetter(bcvColIdx) : null;
+    const fila = 2 + i;
 
-    // PVP TIENDA: tomar del producto si existe, si no usar PVP_DEFAULT
-    const pvpValor = (p.pvpTienda != null && p.pvpTienda > 0)
-      ? p.pvpTienda
-      : (p.precio && conFormula
-          ? Math.round(p.precio * bcv / interna / 1.14)  // si ya hay precio, intentar derivar PVP
-          : PVP_DEFAULT);
+    // Valor base: para Android = costoUSD, para Completo = pvpTienda
+    let baseValor;
+    if (esAndroid) {
+      baseValor = (p.costoUSD != null && p.costoUSD > 0)
+        ? p.costoUSD
+        : COSTO_DEFAULT;
+    } else {
+      baseValor = (p.pvpTienda != null && p.pvpTienda > 0)
+        ? p.pvpTienda
+        : PVP_DEFAULT;
+    }
 
-    const row = cols.map(c => {
-      if (c.key === 'precio') {
-        if (conFormula) {
-          // Fórmula referenciando columnas dinámicas
-          // =ROUND(({pvp}{fila} * 1.14) * {interna}$2 / {bcv}$2, 0)
-          return {
-            t: 'n',
-            f: `ROUND((${pvpLetter}${fila}*1.14)*$${internaLetter}$2/$${bcvLetter}$2, 0)`,
-          };
-        }
-        // Sin fórmula: valor manual del producto, o vacío
-        return p.precio != null ? p.precio : '';
-      }
-      if (c.key === 'pvpTienda') return pvpValor;
-      if (c.key === 'interna')   return i === 0 ? interna : '';
-      if (c.key === 'bcv')       return i === 0 ? bcv : '';
-      return productoToCell(p, c);
+    // Fórmula del precio
+    let precioCell;
+    if (esAndroid) {
+      // ROUND(IF(C<100, C*1.44, C*1.34) * INTERNA/BCV, 0)
+      precioCell = {
+        t: 'n',
+        f: `ROUND(IF(${baseLetter}${fila}<100, ${baseLetter}${fila}*1.44, ${baseLetter}${fila}*1.34)*$${internaLetter}$2/$${bcvLetter}$2, 0)`,
+      };
+    } else {
+      // ROUND(PVP * 1.14 * INTERNA/BCV, 0)
+      precioCell = {
+        t: 'n',
+        f: `ROUND((${baseLetter}${fila}*1.14)*$${internaLetter}$2/$${bcvLetter}$2, 0)`,
+      };
+    }
+
+    return cols.map(c => {
+      if (c.key === '_id')        return p._id || '';
+      if (c.key === 'nombre')     return p.nombre || '';
+      if (c.key === 'categoria')  return p.categoria || '';
+      if (c.key === 'base')       return baseValor;
+      if (c.key === 'precio')     return precioCell;
+      if (c.key === 'disponible') return p.disponible === false ? 'No' : 'Sí';
+      if (c.key === 'interna')    return i === 0 ? interna : '';
+      if (c.key === 'bcv')        return i === 0 ? bcv : '';
+      return '';
     });
-
-    return row;
   });
 
-  // Construir hoja
   const aoa = [headers, ...dataRows];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = cols.map(c => ({ wch: c.width }));
+  ws['!cols'] = widths.map(w => ({ wch: w }));
   ws['!freeze'] = { xSplit: 0, ySplit: 1 };
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Productos');
 
   // Pestaña de instrucciones
-  const tituloAyuda = categoria
-    ? `INSTRUCCIONES — ${CATEGORIA_LABEL[categoria] || categoria}`
-    : 'INSTRUCCIONES — Catálogo completo Nuovocell';
+  const titulo = esAndroid ? 'INSTRUCCIONES — Smartphones Android' : 'INSTRUCCIONES — Catálogo completo';
+  const baseName = esAndroid ? 'COSTO' : 'PVP TIENDA';
+  const formulaTxt = esAndroid
+    ? '"Precio (USD)" se calcula: si COSTO < $100 → COSTO × 1.44, si no → COSTO × 1.34, todo × INTERNA / BCV.'
+    : '"Precio (USD)" se calcula: PVP TIENDA × 1.14 × INTERNA / BCV.';
 
   const ayuda = [
-    [tituloAyuda],
+    [titulo],
     [''],
     ['CÓMO EDITAR:'],
     ['  1. NO modifiques la columna "ID (no editar)".'],
-    ['  2. Para AGREGAR un producto: agrega fila al final, deja el ID vacío.'],
-    ['  3. Para OCULTAR un producto: borra la fila, o pon "No" en Disponible.'],
-    ['  4. Para MODIFICAR: edita Nombre, PVP TIENDA, Precio o Disponible.'],
+    ['  2. Para AGREGAR un producto nuevo: agrega una fila al final, deja el ID vacío.'],
+    [`  3. Llena el ${baseName} y los demás campos. El precio se calcula solo.`],
+    ['  4. Para OCULTAR un producto: pon "No" en Disponible (o borra la fila).'],
+    [''],
+    ['CÓMO FUNCIONA EL PRECIO:'],
+    [`  - "${baseName}" es el costo/precio base en USD.`],
+    [`  - ${formulaTxt}`],
+    ['  - INTERNA y BCV vienen del sistema (admin Nuovocell).'],
     [''],
   ];
 
-  if (conFormula) {
+  if (esAndroid) {
     ayuda.push(
-      ['CÓMO FUNCIONA EL PRECIO EN ESTE EXCEL:'],
-      ['  - "PVP TIENDA" es el precio físico de la tienda en USD.'],
-      ['  - "Precio (USD)" se calcula automáticamente con la fórmula: PVP × 1.14 × INTERNA / BCV.'],
-      ['  - Para cambiar el precio web, modifica el "PVP TIENDA" y el Excel recalcula solo.'],
-      ['  - Las tasas INTERNA y BCV vienen del sistema (admin de Nuovocell).'],
+      ['Este Excel contiene SOLO smartphones Android (no iPhone).'],
+      ['Los productos nuevos se crean en categoría "smartphones".'],
       [''],
     );
   } else {
     ayuda.push(
-      ['CÓMO FUNCIONA EL PRECIO EN ESTE EXCEL:'],
-      ['  - "PVP TIENDA" es solo informativo (precio físico de la tienda).'],
-      ['  - "Precio (USD)" se escribe a mano — es el precio que se mostrará en la web.'],
+      ['Este Excel contiene TODO el catálogo MENOS los Android (que tienen su propio Excel).'],
+      ['Cuando agregues un producto nuevo, escribe su categoría en la columna "Categoría".'],
       [''],
-    );
-  }
-
-  if (categoria) {
-    ayuda.push(
-      [`Este Excel contiene SOLO productos de la categoría: ${CATEGORIA_LABEL[categoria] || categoria}`],
-      ['Los productos nuevos se crean en esta categoría automáticamente.'],
-      [''],
-    );
-  } else {
-    ayuda.push(
-      ['CATEGORÍAS VÁLIDAS (escribir exacto):'],
-      ...CATEGORIAS_VALIDAS.map(c => ['  ' + c]),
+      ['CATEGORÍAS VÁLIDAS:'],
+      ...CATEGORIAS_VALIDAS.filter(c => c !== 'smartphones').map(c => ['  ' + c]),
       [''],
     );
   }
@@ -212,10 +225,6 @@ export function parseExcelCatalogo(wb) {
   const ws = wb.Sheets[sheetName];
   if (!ws) throw new Error('No se encontró ninguna hoja válida en el Excel');
 
-  // IMPORTANTE: usar raw:false hace que SheetJS evalúe fórmulas y devuelva el resultado
-  // En realidad SheetJS solo lee la propiedad .v (cached value) que Excel guardó al cerrar.
-  // Si el equipo cierra el Excel sin guardar después de editar, la fórmula no tiene cached value.
-  // Para esos casos hacemos fallback evaluando la fórmula nosotros.
   const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
   if (aoa.length < 1) throw new Error('El Excel está vacío');
 
@@ -231,35 +240,38 @@ export function parseExcelCatalogo(wb) {
 
   const headers = aoa[headerRowIdx].map(h => String(h || '').trim());
 
-  // Mapear columnas conocidas por nombre
+  // Mapear columnas
   const colMap = {
-    _id:        ['id', 'id no editar'],
+    _id:        ['id', 'idnoeditar'],
     nombre:     ['nombre'],
-    categoria:  ['categoria', 'categoría'],
-    pvpTienda:  ['pvp tienda', 'pvptienda', 'pvp'],
-    precio:     ['precio', 'precio usd', 'precio (usd)'],
+    categoria:  ['categoria'],
+    pvpTienda:  ['pvptienda', 'pvp'],
+    costoUSD:   ['costo'],
+    precio:     ['precio', 'preciousd'],
     disponible: ['disponible'],
     interna:    ['interna'],
     bcv:        ['bcv'],
   };
-
   const colIdx = {};
   for (const [key, aliases] of Object.entries(colMap)) {
     const idx = headers.findIndex(h => {
       const n = normalizeHeader(h);
-      return aliases.some(a => normalizeHeader(a) === n);
+      return aliases.some(a => n === a || n.includes(a) && a.length >= 4);
     });
     if (idx !== -1) colIdx[key] = idx;
   }
 
-  // Determinar modo (completo si tiene categoría, sino por categoría)
-  const tieneCategoria = colIdx.categoria !== undefined;
-  const modo = tieneCategoria ? 'completo' : 'categoria';
+  // Determinar tipo de Excel
+  // - Si tiene columna COSTO y no PVP TIENDA → Android
+  // - Si tiene PVP TIENDA → Completo
+  const tieneCosto = colIdx.costoUSD !== undefined;
+  const tienePVP   = colIdx.pvpTienda !== undefined;
+  const tipo = (tieneCosto && !tienePVP) ? TIPO_ANDROID : TIPO_COMPLETO;
 
   const errores = [];
-  if (colIdx.nombre === undefined) errores.push('Falta columna "Nombre" en el Excel');
+  if (colIdx.nombre === undefined) errores.push('Falta columna "Nombre"');
 
-  // Leer INTERNA y BCV del Excel (fila 2) si están — los usamos para fallback de fórmula
+  // Leer INTERNA y BCV del Excel
   let internaExcel = null, bcvExcel = null;
   if (colIdx.interna !== undefined && aoa[headerRowIdx + 1]) {
     const v = aoa[headerRowIdx + 1][colIdx.interna];
@@ -282,24 +294,29 @@ export function parseExcelCatalogo(wb) {
     if (sinId && sinNombre) continue;
 
     const r = {};
-    r._id        = colIdx._id        !== undefined ? normalizarValor(raw[colIdx._id], { tipo: 'text' }) : null;
-    r.nombre     = colIdx.nombre     !== undefined ? normalizarValor(raw[colIdx.nombre], { tipo: 'text' }) : null;
-    r.categoria  = colIdx.categoria  !== undefined ? normalizarValor(raw[colIdx.categoria], { tipo: 'text' }) : null;
-    r.pvpTienda  = colIdx.pvpTienda  !== undefined ? normalizarValor(raw[colIdx.pvpTienda], { tipo: 'number' }) : null;
-    r.precio     = colIdx.precio     !== undefined ? normalizarValor(raw[colIdx.precio], { tipo: 'number' }) : null;
-    r.disponible = colIdx.disponible !== undefined ? normalizarValor(raw[colIdx.disponible], { tipo: 'bool' }) : null;
+    r._id        = colIdx._id        !== undefined ? safeStr(raw[colIdx._id]) : null;
+    r.nombre     = colIdx.nombre     !== undefined ? safeStr(raw[colIdx.nombre]) : null;
+    r.categoria  = colIdx.categoria  !== undefined ? safeStr(raw[colIdx.categoria]) : null;
+    r.pvpTienda  = colIdx.pvpTienda  !== undefined ? parseNumeroFlexible(raw[colIdx.pvpTienda]) : null;
+    r.costoUSD   = colIdx.costoUSD   !== undefined ? parseNumeroFlexible(raw[colIdx.costoUSD]) : null;
+    r.precio     = colIdx.precio     !== undefined ? parseNumeroFlexible(raw[colIdx.precio]) : null;
+    r.disponible = colIdx.disponible !== undefined ? parseBool(raw[colIdx.disponible]) : null;
 
-    // FALLBACK: si el precio viene null pero hay fórmula activa (PVP + INTERNA + BCV)
-    // calculamos nosotros el precio (caso: Excel editado sin reabrir antes de subir)
-    if ((r.precio == null || r.precio === 0) && r.pvpTienda && internaExcel && bcvExcel) {
-      r.precio = Math.round((r.pvpTienda * 1.14) * internaExcel / bcvExcel);
+    // FALLBACK: si precio viene null/0 pero tenemos base + tasas, calcular nosotros
+    if ((r.precio == null || r.precio === 0) && internaExcel && bcvExcel) {
+      if (tipo === TIPO_ANDROID && r.costoUSD && r.costoUSD > 0) {
+        const margen = r.costoUSD < 100 ? 1.44 : 1.34;
+        r.precio = Math.round(r.costoUSD * margen * internaExcel / bcvExcel);
+      } else if (tipo === TIPO_COMPLETO && r.pvpTienda && r.pvpTienda > 0) {
+        r.precio = Math.round(r.pvpTienda * 1.14 * internaExcel / bcvExcel);
+      }
     }
 
     r._rowIndex = i + 1;
     rows.push(r);
   }
 
-  return { rows, headers, colIdx, errores, modo, internaExcel, bcvExcel };
+  return { rows, headers, colIdx, errores, tipo, internaExcel, bcvExcel };
 }
 
 function normalizeHeader(s) {
@@ -310,25 +327,23 @@ function normalizeHeader(s) {
     .trim();
 }
 
-function normalizarValor(v, col) {
+function safeStr(v) {
   if (v === null || v === undefined || v === '') return null;
-
-  if (col.tipo === 'number') return parseNumeroFlexible(v);
-
-  if (col.tipo === 'bool') {
-    if (v === true) return true;
-    if (v === false) return false;
-    const s = String(v).toLowerCase().trim();
-    if (['sí', 'si', 'true', 's', 'yes', 'y', '1', 'x'].includes(s)) return true;
-    if (['no', 'false', 'n', '0', ''].includes(s)) return false;
-    return null;
-  }
-
   return String(v).trim();
 }
 
+function parseBool(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (v === true) return true;
+  if (v === false) return false;
+  const s = String(v).toLowerCase().trim();
+  if (['sí', 'si', 'true', 's', 'yes', 'y', '1', 'x'].includes(s)) return true;
+  if (['no', 'false', 'n', '0'].includes(s)) return false;
+  return null;
+}
+
 /**
- * Parsea números flexible: 1234.56, 1234,56, "$ 1.234,56", "1,234.56", "$199"
+ * Parsea números flexible: 1234.56, 1234,56, "$ 1.234,56", "$199"
  */
 export function parseNumeroFlexible(v) {
   if (v === null || v === undefined || v === '') return null;
@@ -343,18 +358,17 @@ export function parseNumeroFlexible(v) {
   const hasDot = s.includes('.');
 
   if (hasComma && hasDot) {
-    // El último separador decide cuál es decimal
     if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
-      s = s.replace(/\./g, '').replace(',', '.');  // formato venezolano
+      s = s.replace(/\./g, '').replace(',', '.');
     } else {
-      s = s.replace(/,/g, '');  // formato US
+      s = s.replace(/,/g, '');
     }
   } else if (hasComma) {
     const partes = s.split(',');
     if (partes.length === 2 && partes[1].length === 2) {
-      s = partes[0] + '.' + partes[1];  // coma decimal
+      s = partes[0] + '.' + partes[1];
     } else {
-      s = s.replace(/,/g, '');  // coma miles
+      s = s.replace(/,/g, '');
     }
   }
 
@@ -365,14 +379,14 @@ export function parseNumeroFlexible(v) {
 // ============== ANALIZAR ==============
 
 /**
- * Analiza diferencias entre Excel y catálogo Sanity.
+ * Compara Excel parseado con catálogo Sanity.
  * @param {Array} rowsExcel
  * @param {Array} productosSanity
- * @param {Object} opts
- *   - categoria: si viene, modo categoría. Productos faltantes solo dentro de esa cat.
+ * @param {Object} opts - { tipo: 'completo' | 'android' }
  */
 export function analizarCambios(rowsExcel, productosSanity, opts = {}) {
-  const { categoria } = opts;
+  const { tipo } = opts;
+  if (!tipo) throw new Error('analizarCambios requiere tipo en opts');
 
   const sanityIdx = new Map();
   for (const p of productosSanity) sanityIdx.set(p._id, p);
@@ -382,7 +396,7 @@ export function analizarCambios(rowsExcel, productosSanity, opts = {}) {
   const updates = [];
   const errores = [];
 
-  // SAFEGUARD: si todos los IDs fueron cambiados a números secuenciales
+  // SAFEGUARD: IDs cambiados a 1,2,3...
   const idsExcel = rowsExcel.map(r => r._id).filter(Boolean);
   const matcheanAlgo = idsExcel.some(id => sanityIdx.has(String(id)));
   const todosSecuenciales = idsExcel.length > 5 && idsExcel.every(id => /^\d{1,5}$/.test(String(id).trim()));
@@ -400,25 +414,32 @@ export function analizarCambios(rowsExcel, productosSanity, opts = {}) {
       continue;
     }
 
-    // Categoría: viene del Excel (modo completo) o fijada por opts (modo categoría)
+    // Determinar categoría
     let cat;
-    if (categoria) {
-      cat = categoria; // modo categoría: viene fija
+    if (tipo === TIPO_ANDROID) {
+      cat = 'smartphones';
     } else {
-      if (!r.categoria) {
-        errores.push({ fila: r._rowIndex, msg: `Falta categoría en "${r.nombre}"` });
-        continue;
-      }
-      cat = String(r.categoria).trim().toLowerCase();
-      if (!CATEGORIAS_VALIDAS.includes(cat)) {
-        errores.push({ fila: r._rowIndex, msg: `Categoría inválida "${r.categoria}" en "${r.nombre}". Válidas: ${CATEGORIAS_VALIDAS.join(', ')}` });
+      // Completo: viene del Excel o se infiere del producto existente
+      if (r.categoria) {
+        const c = String(r.categoria).trim().toLowerCase();
+        if (!CATEGORIAS_VALIDAS.includes(c)) {
+          errores.push({ fila: r._rowIndex, msg: `Categoría inválida "${r.categoria}" en "${r.nombre}". Válidas: ${CATEGORIAS_VALIDAS.filter(x => x !== 'smartphones').join(', ')}` });
+          continue;
+        }
+        if (c === 'smartphones') {
+          errores.push({ fila: r._rowIndex, msg: `"${r.nombre}" tiene categoría 'smartphones' pero los Android van en su propio Excel.` });
+          continue;
+        }
+        cat = c;
+      } else if (r._id && sanityIdx.has(String(r._id))) {
+        cat = sanityIdx.get(String(r._id)).categoria;
+      } else {
+        errores.push({ fila: r._rowIndex, msg: `Falta categoría en producto nuevo "${r.nombre}"` });
         continue;
       }
     }
-    r.categoria = cat;
 
-    const precio = r.precio;
-    const tienePrecio = precio !== null && precio !== undefined && precio > 0;
+    const tienePrecio = r.precio != null && r.precio > 0;
 
     if (r._id && sanityIdx.has(String(r._id))) {
       // UPDATE
@@ -426,11 +447,19 @@ export function analizarCambios(rowsExcel, productosSanity, opts = {}) {
       idsEnExcel.add(id);
       const actual = sanityIdx.get(id);
 
-      // SAFEGUARD modo categoría: el ID debe pertenecer a la categoría del Excel
-      if (categoria && actual.categoria !== categoria) {
+      // SAFEGUARD: el ID debe corresponder al tipo
+      const esAndroidActual = ES_ANDROID(actual.categoria);
+      if (tipo === TIPO_ANDROID && !esAndroidActual) {
         errores.push({
           fila: r._rowIndex,
-          msg: `"${actual.nombre}" no es de la categoría ${CATEGORIA_LABEL[categoria] || categoria}. No se puede mover desde aquí.`
+          msg: `"${actual.nombre}" no es un Smartphone Android. No se puede actualizar desde este Excel.`
+        });
+        continue;
+      }
+      if (tipo === TIPO_COMPLETO && esAndroidActual) {
+        errores.push({
+          fila: r._rowIndex,
+          msg: `"${actual.nombre}" es Smartphone Android. Usa el Excel de Android para actualizarlo.`
         });
         continue;
       }
@@ -442,17 +471,23 @@ export function analizarCambios(rowsExcel, productosSanity, opts = {}) {
       if (r.nombre !== actual.nombre) { sets.nombre = r.nombre; cambios.nombre = true; }
       if (cat !== actual.categoria)   { sets.categoria = cat; cambios.categoria = true; }
 
-      // PVP TIENDA: guardamos para que se preserve entre downloads
-      if (r.pvpTienda != null && r.pvpTienda > 0) {
-        if (round2(r.pvpTienda) !== round2(actual.pvpTienda)) {
+      // Base: pvpTienda (completo) o costoUSD (android)
+      if (tipo === TIPO_ANDROID) {
+        if (r.costoUSD != null && r.costoUSD > 0 && round2(r.costoUSD) !== round2(actual.costoUSD)) {
+          sets.costoUSD = round2(r.costoUSD);
+          cambios.costoUSD = true;
+        }
+      } else {
+        if (r.pvpTienda != null && r.pvpTienda > 0 && round2(r.pvpTienda) !== round2(actual.pvpTienda)) {
           sets.pvpTienda = round2(r.pvpTienda);
           cambios.pvpTienda = true;
         }
       }
 
+      // Precio
       if (tienePrecio) {
-        if (round2(precio) !== round2(actual.precio)) {
-          sets.precio = round2(precio);
+        if (round2(r.precio) !== round2(actual.precio)) {
+          sets.precio = round2(r.precio);
           cambios.precio = true;
         }
       } else if (actual.precio) {
@@ -460,7 +495,8 @@ export function analizarCambios(rowsExcel, productosSanity, opts = {}) {
         cambios.precio = true;
       }
 
-      const nuevoDisp  = r.disponible === null ? true : !!r.disponible;
+      // Disponible
+      const nuevoDisp = r.disponible === null ? true : !!r.disponible;
       const actualDisp = actual.disponible === undefined ? true : !!actual.disponible;
       if (nuevoDisp !== actualDisp) {
         sets.disponible = nuevoDisp;
@@ -491,20 +527,22 @@ export function analizarCambios(rowsExcel, productosSanity, opts = {}) {
         categoria: cat,
       };
       if (marca && MARCAS_VALIDAS.includes(marca)) doc.marca = marca;
-      if (r.pvpTienda != null && r.pvpTienda > 0) doc.pvpTienda = round2(r.pvpTienda);
-      if (tienePrecio) doc.precio = round2(precio);
+      if (tipo === TIPO_ANDROID && r.costoUSD != null && r.costoUSD > 0) doc.costoUSD = round2(r.costoUSD);
+      if (tipo === TIPO_COMPLETO && r.pvpTienda != null && r.pvpTienda > 0) doc.pvpTienda = round2(r.pvpTienda);
+      if (tienePrecio) doc.precio = round2(r.precio);
       doc.disponible = r.disponible === null ? true : !!r.disponible;
 
       creates.push({ fila: r._rowIndex, doc });
     }
   }
 
-  // FALTANTES: en modo categoría, solo productos de esa categoría
+  // FALTANTES: solo dentro del universo del tipo
   const faltantes = [];
-  const universoFaltantes = categoria
-    ? productosSanity.filter(p => p.categoria === categoria)
-    : productosSanity;
-  for (const p of universoFaltantes) {
+  const universo = tipo === TIPO_ANDROID
+    ? productosSanity.filter(p => ES_ANDROID(p.categoria))
+    : productosSanity.filter(p => !ES_ANDROID(p.categoria));
+
+  for (const p of universo) {
     if (!idsEnExcel.has(p._id) && p.disponible !== false) {
       faltantes.push({ _id: p._id, nombre: p.nombre });
     }
@@ -518,20 +556,4 @@ export function analizarCambios(rowsExcel, productosSanity, opts = {}) {
 function round2(n) {
   if (n === null || n === undefined) return n;
   return Math.round(Number(n) * 100) / 100;
-}
-
-function productoToCell(p, col) {
-  if (col.key === 'disponible' || col.tipo === 'bool') {
-    const v = p[col.key];
-    if (v === true) return 'Sí';
-    if (v === false) return 'No';
-    return col.default !== false ? 'Sí' : 'No';
-  }
-  if (col.key === 'precio') {
-    // Si tiene precio manual lo mostramos. Si no, dejamos vacío.
-    return p.precio != null ? p.precio : '';
-  }
-  const v = p[col.key];
-  if (v === null || v === undefined) return '';
-  return v;
 }

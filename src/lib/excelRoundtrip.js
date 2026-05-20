@@ -11,11 +11,12 @@
 import { generarSlug, inferirMarca } from './excelParser';
 
 const MARCAS_VALIDAS = ['Apple', 'Samsung', 'Xiaomi / Redmi', 'Honor', 'Infinix', 'Tecno', 'Itel', 'Huawei', 'Dell', 'HP', 'Lenovo', 'Otro'];
-const CATEGORIAS_VALIDAS = ['smartphones', 'laptops', 'accesorios', 'tablets', 'internet', 'usados', 'repuestos', 'filamentos'];
+const CATEGORIAS_VALIDAS = ['iphone', 'smartphones', 'laptops', 'accesorios', 'tablets', 'internet', 'usados', 'repuestos', 'filamentos'];
 
 // Etiquetas visibles para el equipo
 export const CATEGORIA_LABEL = {
-  smartphones: 'Smartphones',
+  iphone:      'iPhone',
+  smartphones: 'Smartphones (Android)',
   laptops:     'Laptops',
   accesorios:  'Accesorios',
   tablets:     'Tablets',
@@ -25,50 +26,110 @@ export const CATEGORIA_LABEL = {
   filamentos:  'Filamentos',
 };
 
+// Categorías que usan fórmula (PVP TIENDA × 1.14 × INTERNA/BCV)
+const CATEGORIAS_CON_FORMULA = new Set(['iphone', 'laptops']);
+
+// PVP TIENDA por defecto cuando creamos el Excel sin datos previos (hipotético)
+const PVP_DEFAULT = 100;
+
 export { CATEGORIAS_VALIDAS };
-
-// Columnas para Excel COMPLETO (5 columnas incluye categoría)
-export const COLUMNAS_COMPLETO = [
-  { key: '_id',        header: 'ID (no editar)', width: 22, readonly: true },
-  { key: 'nombre',     header: 'Nombre',         width: 42, required: true },
-  { key: 'categoria',  header: 'Categoría',      width: 18, required: true, dropdown: CATEGORIAS_VALIDAS },
-  { key: 'precio',     header: 'Precio (USD)',   width: 14, tipo: 'number' },
-  { key: 'disponible', header: 'Disponible',     width: 12, tipo: 'bool', default: true },
-];
-
-// Columnas para Excel POR CATEGORÍA (4 columnas, sin categoría)
-export const COLUMNAS_CATEGORIA = [
-  { key: '_id',        header: 'ID (no editar)', width: 22, readonly: true },
-  { key: 'nombre',     header: 'Nombre',         width: 42, required: true },
-  { key: 'precio',     header: 'Precio (USD)',   width: 14, tipo: 'number' },
-  { key: 'disponible', header: 'Disponible',     width: 12, tipo: 'bool', default: true },
-];
-
-// Compat: lo que se exportaba antes
-export const COLUMNAS = COLUMNAS_COMPLETO;
 
 // ============== GENERAR ==============
 
 /**
  * Genera el Excel.
  * @param {Array} productos - lista completa
- * @param {Object} opts - { categoria?: string }
- *   Si categoria viene, filtra productos de esa categoría y omite la columna Categoría.
+ * @param {Object} opts - { categoria?: string, tasaInterna?: number, tasaBCV?: number }
+ *   - categoria: filtrar productos de esa categoría (Excel por categoría)
+ *   - tasaInterna, tasaBCV: para la fórmula del Excel (iphone, laptops). Si no vienen
+ *     y la categoría usa fórmula, se ponen valores hipotéticos.
  */
 export function generarExcelCatalogo(productos, opts = {}) {
   const XLSX = window.XLSX;
   if (!XLSX) throw new Error('SheetJS no cargado');
 
-  const { categoria } = opts;
-  const cols = categoria ? COLUMNAS_CATEGORIA : COLUMNAS_COMPLETO;
+  const { categoria, tasaInterna, tasaBCV } = opts;
+  const conFormula = categoria && CATEGORIAS_CON_FORMULA.has(categoria);
+
+  // Tasas para la fórmula (con fallback hipotético)
+  const interna = (tasaInterna && tasaInterna > 0) ? tasaInterna : 700;
+  const bcv     = (tasaBCV && tasaBCV > 0) ? tasaBCV : 520.91;
+
   const lista = categoria
     ? productos.filter(p => p.categoria === categoria)
     : productos;
 
-  const headers = cols.map(c => c.header);
-  const rows = lista.map(p => cols.map(c => productoToCell(p, c)));
+  // Definir columnas según el modo
+  // SIEMPRE incluimos PVP TIENDA editable; las que tienen fórmula además llevan INTERNA y BCV
+  const cols = [
+    { key: '_id',         header: 'ID (no editar)', width: 22 },
+    { key: 'nombre',      header: 'Nombre',         width: 42 },
+  ];
+  if (!categoria) {
+    cols.push({ key: 'categoria', header: 'Categoría', width: 22 });
+  }
+  cols.push(
+    { key: 'pvpTienda',   header: 'PVP TIENDA',     width: 12 },  // NUEVA columna E
+    { key: 'precio',      header: 'Precio (USD)',   width: 14 },  // calculado o manual
+    { key: 'disponible',  header: 'Disponible',     width: 12 },
+  );
+  if (conFormula) {
+    cols.push(
+      { key: 'interna', header: 'INTERNA', width: 10 },
+      { key: 'bcv',     header: 'BCV',     width: 10 },
+    );
+  }
 
-  const aoa = [headers, ...rows];
+  const headers = cols.map(c => c.header);
+
+  // Detectar índices de columna (para fórmulas referenciando otras columnas por letra)
+  const pvpColIdx    = cols.findIndex(c => c.key === 'pvpTienda');
+  const precioColIdx = cols.findIndex(c => c.key === 'precio');
+  const internaColIdx = cols.findIndex(c => c.key === 'interna');
+  const bcvColIdx     = cols.findIndex(c => c.key === 'bcv');
+
+  // Función para convertir índice 0-based a letra de columna Excel
+  const colLetter = (i) => String.fromCharCode(65 + i);
+
+  // Construir filas (datos)
+  const dataRows = lista.map((p, i) => {
+    const fila = 2 + i; // primera fila de datos en Excel
+    const pvpLetter     = colLetter(pvpColIdx);
+    const precioLetter  = colLetter(precioColIdx);
+    const internaLetter = internaColIdx >= 0 ? colLetter(internaColIdx) : null;
+    const bcvLetter     = bcvColIdx >= 0 ? colLetter(bcvColIdx) : null;
+
+    // PVP TIENDA: tomar del producto si existe, si no usar PVP_DEFAULT
+    const pvpValor = (p.pvpTienda != null && p.pvpTienda > 0)
+      ? p.pvpTienda
+      : (p.precio && conFormula
+          ? Math.round(p.precio * bcv / interna / 1.14)  // si ya hay precio, intentar derivar PVP
+          : PVP_DEFAULT);
+
+    const row = cols.map(c => {
+      if (c.key === 'precio') {
+        if (conFormula) {
+          // Fórmula referenciando columnas dinámicas
+          // =ROUND(({pvp}{fila} * 1.14) * {interna}$2 / {bcv}$2, 0)
+          return {
+            t: 'n',
+            f: `ROUND((${pvpLetter}${fila}*1.14)*$${internaLetter}$2/$${bcvLetter}$2, 0)`,
+          };
+        }
+        // Sin fórmula: valor manual del producto, o vacío
+        return p.precio != null ? p.precio : '';
+      }
+      if (c.key === 'pvpTienda') return pvpValor;
+      if (c.key === 'interna')   return i === 0 ? interna : '';
+      if (c.key === 'bcv')       return i === 0 ? bcv : '';
+      return productoToCell(p, c);
+    });
+
+    return row;
+  });
+
+  // Construir hoja
+  const aoa = [headers, ...dataRows];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = cols.map(c => ({ wch: c.width }));
   ws['!freeze'] = { xSplit: 0, ySplit: 1 };
@@ -76,7 +137,7 @@ export function generarExcelCatalogo(productos, opts = {}) {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Productos');
 
-  // Pestaña con instrucciones
+  // Pestaña de instrucciones
   const tituloAyuda = categoria
     ? `INSTRUCCIONES — ${CATEGORIA_LABEL[categoria] || categoria}`
     : 'INSTRUCCIONES — Catálogo completo Nuovocell';
@@ -85,18 +146,35 @@ export function generarExcelCatalogo(productos, opts = {}) {
     [tituloAyuda],
     [''],
     ['CÓMO EDITAR:'],
-    ['  1. NO modifiques la columna "ID (no editar)". Esos códigos identifican cada producto.'],
-    ['  2. Para AGREGAR un producto: agrega una fila al final, deja el ID vacío.'],
-    ['  3. Para OCULTAR un producto: borra la fila completa, o cambia "Disponible" a "No".'],
-    ['  4. Para MODIFICAR: edita Nombre, Precio o Disponible.'],
+    ['  1. NO modifiques la columna "ID (no editar)".'],
+    ['  2. Para AGREGAR un producto: agrega fila al final, deja el ID vacío.'],
+    ['  3. Para OCULTAR un producto: borra la fila, o pon "No" en Disponible.'],
+    ['  4. Para MODIFICAR: edita Nombre, PVP TIENDA, Precio o Disponible.'],
     [''],
   ];
+
+  if (conFormula) {
+    ayuda.push(
+      ['CÓMO FUNCIONA EL PRECIO EN ESTE EXCEL:'],
+      ['  - "PVP TIENDA" es el precio físico de la tienda en USD.'],
+      ['  - "Precio (USD)" se calcula automáticamente con la fórmula: PVP × 1.14 × INTERNA / BCV.'],
+      ['  - Para cambiar el precio web, modifica el "PVP TIENDA" y el Excel recalcula solo.'],
+      ['  - Las tasas INTERNA y BCV vienen del sistema (admin de Nuovocell).'],
+      [''],
+    );
+  } else {
+    ayuda.push(
+      ['CÓMO FUNCIONA EL PRECIO EN ESTE EXCEL:'],
+      ['  - "PVP TIENDA" es solo informativo (precio físico de la tienda).'],
+      ['  - "Precio (USD)" se escribe a mano — es el precio que se mostrará en la web.'],
+      [''],
+    );
+  }
 
   if (categoria) {
     ayuda.push(
       [`Este Excel contiene SOLO productos de la categoría: ${CATEGORIA_LABEL[categoria] || categoria}`],
-      ['Los productos nuevos que agregues quedan automáticamente en esta categoría.'],
-      ['Si quieres editar otras categorías, descarga el Excel correspondiente.'],
+      ['Los productos nuevos se crean en esta categoría automáticamente.'],
       [''],
     );
   } else {
@@ -110,9 +188,7 @@ export function generarExcelCatalogo(productos, opts = {}) {
   ayuda.push(
     ['DISPONIBLE:  Sí = aparece en la web  |  No = oculto'],
     [''],
-    ['PRECIO: solo el número en USD. Ejemplos válidos: 199.99, 199,99, $199, 1.234,56'],
-    [''],
-    ['IMPORTANTE: si te equivocas no se borra nada, solo se oculta. El equipo web puede añadir imágenes en Sanity después.'],
+    ['Si te equivocas, los productos solo se ocultan (no se borran). El equipo web puede añadir imágenes en Sanity después.'],
   );
 
   const wsAyuda = XLSX.utils.aoa_to_sheet(ayuda);
@@ -136,6 +212,10 @@ export function parseExcelCatalogo(wb) {
   const ws = wb.Sheets[sheetName];
   if (!ws) throw new Error('No se encontró ninguna hoja válida en el Excel');
 
+  // IMPORTANTE: usar raw:false hace que SheetJS evalúe fórmulas y devuelva el resultado
+  // En realidad SheetJS solo lee la propiedad .v (cached value) que Excel guardó al cerrar.
+  // Si el equipo cierra el Excel sin guardar después de editar, la fórmula no tiene cached value.
+  // Para esos casos hacemos fallback evaluando la fórmula nosotros.
   const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
   if (aoa.length < 1) throw new Error('El Excel está vacío');
 
@@ -151,19 +231,44 @@ export function parseExcelCatalogo(wb) {
 
   const headers = aoa[headerRowIdx].map(h => String(h || '').trim());
 
-  // Determinar formato: completo (con categoría) o por categoría (sin)
-  const tieneCategoria = headers.some(h => matchHeader(h, 'Categoría'));
-  const cols = tieneCategoria ? COLUMNAS_COMPLETO : COLUMNAS_CATEGORIA;
-  const modo = tieneCategoria ? 'completo' : 'categoria';
+  // Mapear columnas conocidas por nombre
+  const colMap = {
+    _id:        ['id', 'id no editar'],
+    nombre:     ['nombre'],
+    categoria:  ['categoria', 'categoría'],
+    pvpTienda:  ['pvp tienda', 'pvptienda', 'pvp'],
+    precio:     ['precio', 'precio usd', 'precio (usd)'],
+    disponible: ['disponible'],
+    interna:    ['interna'],
+    bcv:        ['bcv'],
+  };
 
   const colIdx = {};
-  for (const col of cols) {
-    const idx = headers.findIndex(h => matchHeader(h, col.header));
-    if (idx !== -1) colIdx[col.key] = idx;
+  for (const [key, aliases] of Object.entries(colMap)) {
+    const idx = headers.findIndex(h => {
+      const n = normalizeHeader(h);
+      return aliases.some(a => normalizeHeader(a) === n);
+    });
+    if (idx !== -1) colIdx[key] = idx;
   }
+
+  // Determinar modo (completo si tiene categoría, sino por categoría)
+  const tieneCategoria = colIdx.categoria !== undefined;
+  const modo = tieneCategoria ? 'completo' : 'categoria';
 
   const errores = [];
   if (colIdx.nombre === undefined) errores.push('Falta columna "Nombre" en el Excel');
+
+  // Leer INTERNA y BCV del Excel (fila 2) si están — los usamos para fallback de fórmula
+  let internaExcel = null, bcvExcel = null;
+  if (colIdx.interna !== undefined && aoa[headerRowIdx + 1]) {
+    const v = aoa[headerRowIdx + 1][colIdx.interna];
+    if (typeof v === 'number' && v > 0) internaExcel = v;
+  }
+  if (colIdx.bcv !== undefined && aoa[headerRowIdx + 1]) {
+    const v = aoa[headerRowIdx + 1][colIdx.bcv];
+    if (typeof v === 'number' && v > 0) bcvExcel = v;
+  }
 
   const rows = [];
   for (let i = headerRowIdx + 1; i < aoa.length; i++) {
@@ -177,24 +282,32 @@ export function parseExcelCatalogo(wb) {
     if (sinId && sinNombre) continue;
 
     const r = {};
-    for (const col of cols) {
-      const idx = colIdx[col.key];
-      if (idx === undefined) continue;
-      r[col.key] = normalizarValor(raw[idx], col);
+    r._id        = colIdx._id        !== undefined ? normalizarValor(raw[colIdx._id], { tipo: 'text' }) : null;
+    r.nombre     = colIdx.nombre     !== undefined ? normalizarValor(raw[colIdx.nombre], { tipo: 'text' }) : null;
+    r.categoria  = colIdx.categoria  !== undefined ? normalizarValor(raw[colIdx.categoria], { tipo: 'text' }) : null;
+    r.pvpTienda  = colIdx.pvpTienda  !== undefined ? normalizarValor(raw[colIdx.pvpTienda], { tipo: 'number' }) : null;
+    r.precio     = colIdx.precio     !== undefined ? normalizarValor(raw[colIdx.precio], { tipo: 'number' }) : null;
+    r.disponible = colIdx.disponible !== undefined ? normalizarValor(raw[colIdx.disponible], { tipo: 'bool' }) : null;
+
+    // FALLBACK: si el precio viene null pero hay fórmula activa (PVP + INTERNA + BCV)
+    // calculamos nosotros el precio (caso: Excel editado sin reabrir antes de subir)
+    if ((r.precio == null || r.precio === 0) && r.pvpTienda && internaExcel && bcvExcel) {
+      r.precio = Math.round((r.pvpTienda * 1.14) * internaExcel / bcvExcel);
     }
+
     r._rowIndex = i + 1;
     rows.push(r);
   }
 
-  return { rows, headers, colIdx, errores, modo };
+  return { rows, headers, colIdx, errores, modo, internaExcel, bcvExcel };
 }
 
-function matchHeader(actual, esperado) {
-  const norm = s => String(s).replace(/[\s*()]/g, '').toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const a = norm(actual);
-  const e = norm(esperado);
-  return a === e || a.startsWith(e) || e.startsWith(a);
+function normalizeHeader(s) {
+  return String(s)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[*()_\-\s]/g, '')
+    .trim();
 }
 
 function normalizarValor(v, col) {
@@ -329,6 +442,14 @@ export function analizarCambios(rowsExcel, productosSanity, opts = {}) {
       if (r.nombre !== actual.nombre) { sets.nombre = r.nombre; cambios.nombre = true; }
       if (cat !== actual.categoria)   { sets.categoria = cat; cambios.categoria = true; }
 
+      // PVP TIENDA: guardamos para que se preserve entre downloads
+      if (r.pvpTienda != null && r.pvpTienda > 0) {
+        if (round2(r.pvpTienda) !== round2(actual.pvpTienda)) {
+          sets.pvpTienda = round2(r.pvpTienda);
+          cambios.pvpTienda = true;
+        }
+      }
+
       if (tienePrecio) {
         if (round2(precio) !== round2(actual.precio)) {
           sets.precio = round2(precio);
@@ -370,6 +491,7 @@ export function analizarCambios(rowsExcel, productosSanity, opts = {}) {
         categoria: cat,
       };
       if (marca && MARCAS_VALIDAS.includes(marca)) doc.marca = marca;
+      if (r.pvpTienda != null && r.pvpTienda > 0) doc.pvpTienda = round2(r.pvpTienda);
       if (tienePrecio) doc.precio = round2(precio);
       doc.disponible = r.disponible === null ? true : !!r.disponible;
 
@@ -399,11 +521,11 @@ function round2(n) {
 }
 
 function productoToCell(p, col) {
-  if (col.tipo === 'bool') {
+  if (col.key === 'disponible' || col.tipo === 'bool') {
     const v = p[col.key];
     if (v === true) return 'Sí';
     if (v === false) return 'No';
-    return col.default ? 'Sí' : 'No';
+    return col.default !== false ? 'Sí' : 'No';
   }
   if (col.key === 'precio') {
     // Si tiene precio manual lo mostramos. Si no, dejamos vacío.

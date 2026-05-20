@@ -9,10 +9,12 @@ import {
 import './AdminTasa.css';
 
 const SHEETJS_CDN = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+const CONFIG_QUERY = '*[_id=="configuracion-principal"][0]{tasaCambio,tasaInterna}';
 
 export default function AdminProductos() {
   const [sheetReady, setSheetReady] = useState(!!window.XLSX);
   const [productos, setProductos] = useState(null);
+  const [tasas, setTasas] = useState({ interna: null, bcv: null });
   const [error, setError] = useState(null);
 
   const [stage, setStage] = useState('idle');
@@ -36,12 +38,17 @@ export default function AdminProductos() {
     client.fetch(queries.allProducts).then(setProductos).catch(err => {
       setError('Error cargando catálogo: ' + err.message);
     });
+    client.fetch(CONFIG_QUERY).then(d => {
+      setTasas({ interna: d?.tasaInterna || null, bcv: d?.tasaCambio || null });
+    }).catch(() => { /* no crítico */ });
   }, []);
 
   const handleDescargar = (categoria = null) => {
     if (!productos || !sheetReady) return;
     try {
-      const wb = generarExcelCatalogo(productos, categoria ? { categoria } : {});
+      const opts = { tasaInterna: tasas.interna, tasaBCV: tasas.bcv };
+      if (categoria) opts.categoria = categoria;
+      const wb = generarExcelCatalogo(productos, opts);
       const fecha = new Date().toISOString().slice(0, 10);
       const sufijo = categoria ? `-${categoria}` : '';
       descargarWorkbook(wb, `catalogo-nuovocell${sufijo}-${fecha}.xlsx`);

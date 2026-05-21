@@ -31,11 +31,15 @@ const CheckIcon = () => (
 );
 
 const CATEGORY_LABELS = {
+  iphone: 'iPhone',
   smartphones: 'Smartphones',
   laptops: 'Laptops',
+  tablets: 'Tablets',
   accesorios: 'Accesorios',
   internet: 'Internet Portátil',
   usados: 'Usados Certificados',
+  repuestos: 'Repuestos',
+  filamentos: 'Filamentos',
   digitel: 'Digitel',
 };
 
@@ -83,6 +87,11 @@ export default function ProductPage() {
     ? encodeURIComponent(`Hola! Estoy interesado en el ${product.nombre}. ¿Está disponible?`)
     : '';
 
+  // IMPORTANTE: hooks deben llamarse en el mismo orden en cada render,
+  // por eso usePrecioVenta va ANTES de los early returns.
+  // El hook tolera null/undefined y devuelve null en ese caso.
+  const precioCalculado = usePrecioVenta(product);
+
   if (loading) {
     return (
       <main className="product-page">
@@ -118,7 +127,6 @@ export default function ProductPage() {
     ? urlFor(product.imagen).width(600).height(600).fit('crop').url()
     : null;
 
-  const precioCalculado = usePrecioVenta(product);
   const displayPrice = precioCalculado ?? product.precioMin;
   const catLabel = CATEGORY_LABELS[product.categoria] || product.categoria;
 

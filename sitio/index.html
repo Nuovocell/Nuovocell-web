@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Compuclick x Nuovocell · Laptops, teléfonos y más en Venezuela</title>
+  <meta name="description" content="Laptops reacondicionadas con garantía, iPhone, teléfonos, tablets y más. Precios al día, 12 tiendas en Carabobo, Falcón y Caracas, y envíos a todo el país.">
+  <link rel="canonical" href="https://nuovocell.com.ve/">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#16133a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Compuclick x Nuovocell · Catálogo">
+  <meta property="og:description" content="Laptops con garantía, iPhone, teléfonos y más. Mira precios y escríbenos por WhatsApp.">
+  <meta property="og:url" content="https://nuovocell.com.ve/">
+  <meta property="og:image" content="https://nuovocell.com.ve/img/og.jpg">
+  <meta property="og:locale" content="es_VE">
+  <link rel="preconnect" href="https://inventario.nuovocell.com.ve" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="top">
+    <a href="#inicio" class="marca" aria-label="Compuclick x Nuovocell, inicio">
+      <img src="img/compuclick.webp" alt="Compuclick" width="440" height="97" class="logo-cc">
+      <span class="x" aria-hidden="true">x</span>
+      <img src="img/nuovocell.webp" alt="Nuovocell" width="440" height="111" class="logo-nv">
+    </a>
+    <nav class="menu" aria-label="Secciones">
+      <a href="#catalogo">Catálogo</a>
+      <a href="#sedes">Tiendas</a>
+      <a href="#contacto">Contacto</a>
+    </nav>
+    <a class="btn btn-wa btn-small js-wa" href="https://wa.me/584123621133" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-wa"/></svg><span>Escríbenos</span>
+    </a>
+  </header>
+
+  <main id="inicio">
+    <section class="hero">
+      <p class="eyebrow">12 tiendas en Venezuela</p>
+      <h1>Tu próxima laptop<br>está a <span class="grad">un click</span>.</h1>
+      <p class="lead">Laptops con garantía, iPhone, teléfonos, tablets y más. Precios al día, directo de nuestras tiendas.</p>
+      <ul class="sellos" aria-label="Lo que te damos">
+        <li><span class="dot d1"></span>Garantía de 3 meses</li>
+        <li><span class="dot d2"></span>Envíos a todo el país</li>
+        <li><span class="dot d3"></span>Paga con Cashea</li>
+        <li><span class="dot d4"></span>Windows + Office</li>
+      </ul>
+      <a class="btn btn-grad" href="#catalogo">Ver el catálogo</a>
+    </section>
+
+    <section class="catalogo" id="catalogo" aria-label="Catálogo">
+      <div class="barra" id="barra">
+        <label class="buscar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="q" type="search" placeholder="Busca: ThinkPad, i5, iPhone 13…" autocomplete="off" enterkeyhint="search" aria-label="Buscar">
+        </label>
+        <div class="tipos" id="tipos" role="tablist" aria-label="Categorías"></div>
+        <div class="filtros">
+          <select id="sede" aria-label="Tienda">
+            <option value="">Todas las tiendas</option>
+          </select>
+          <select id="orden" aria-label="Ordenar">
+            <option value="">Destacados</option>
+            <option value="precio">Menor precio</option>
+            <option value="precio_desc">Mayor precio</option>
+          </select>
+        </div>
+        <div class="chips" id="chips" hidden>
+          <button type="button" data-ram="8">8 GB RAM o más</button>
+          <button type="button" data-ram="16">16 GB RAM o más</button>
+          <button type="button" data-cpu="i5">Core i5 o más</button>
+          <button type="button" data-tactil="1">Táctil</button>
+        </div>
+      </div>
+
+      <p class="conteo" id="conteo" aria-live="polite">Cargando el catálogo…</p>
+      <div class="grid" id="grid"></div>
+      <div class="vacio" id="vacio" hidden>
+        <p><strong>No encontramos ese equipo ahora mismo.</strong><br>Escríbenos y te decimos qué hay parecido o cuándo llega.</p>
+        <a class="btn btn-wa js-wa" href="https://wa.me/584123621133" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-wa"/></svg>Preguntar por WhatsApp</a>
+      </div>
+      <button class="btn btn-ghost mas" id="mas" type="button" hidden>Ver más</button>
+    </section>
+
+    <section class="porque" aria-label="Por qué comprar con nosotros">
+      <h2>Compra tranquilo</h2>
+      <ul class="tarjetas">
+        <li class="c1"><strong>Revisadas y funcionando</strong><span>Laptops reacondicionadas, 100 % funcionales, con sus piezas originales. También hay nuevas.</span></li>
+        <li class="c2"><strong>3 meses de garantía</strong><span>En todas las laptops y en todas las tiendas, también si la compras por envío.</span></li>
+        <li class="c3"><strong>Llévatela con Cashea</strong><span>Inicial según tu nivel y el resto en cuotas sin interés. Pregúntanos el precio con Cashea.</span></li>
+        <li class="c4"><strong>Mira la tuya antes</strong><span>Te mandamos fotos y video reales del equipo, o hacemos videollamada.</span></li>
+        <li class="c5"><strong>Envíos a todo el país</strong><span>Por MRW, Zoom, Tealca o Domesa, cobro a destino. Delivery según la zona.</span></li>
+        <li class="c6"><strong>Formas de pago</strong><span>Divisas en efectivo, USDT, pago móvil, transferencia y punto de venta.</span></li>
+      </ul>
+    </section>
+
+    <section class="sedes" id="sedes" aria-label="Tiendas">
+      <h2>Estamos cerca de ti</h2>
+      <p class="lead">12 tiendas en Carabobo, Falcón y Caracas.</p>
+      <div id="sedes-lista"></div>
+    </section>
+
+    <section class="contacto" id="contacto" aria-label="Contacto">
+      <h2>Escríbenos</h2>
+      <p class="lead">Te atendemos por WhatsApp todos los días.</p>
+      <ul class="redes">
+        <li><a class="red red-wa js-wa" href="https://wa.me/584123621133" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-wa"/></svg></span><span><strong>WhatsApp</strong>0412-362-1133</span></a></li>
+        <li><a class="red" href="https://www.instagram.com/compuclick.ve/" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"/></svg></span><span><strong>Instagram</strong>@compuclick.ve</span></a></li>
+        <li><a class="red" href="https://www.tiktok.com/@compuclickve" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-tt"/></svg></span><span><strong>TikTok</strong>@compuclickve</span></a></li>
+        <li><a class="red" href="https://www.facebook.com/CompuclickVe" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-fb"/></svg></span><span><strong>Facebook</strong>CompuclickVe</span></a></li>
+        <li><a class="red" href="https://www.instagram.com/nuovocell/" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-ig"/></svg></span><span><strong>Instagram</strong>@nuovocell</span></a></li>
+        <li><a class="red" href="https://www.tiktok.com/@nuovo.celll" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-tt"/></svg></span><span><strong>TikTok</strong>@nuovo.celll</span></a></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="pie-logos">
+      <img src="img/compuclick.webp" alt="Compuclick" width="440" height="97" loading="lazy">
+      <span class="x" aria-hidden="true">x</span>
+      <img src="img/nuovocell.webp" alt="Nuovocell" width="440" height="111" loading="lazy">
+    </div>
+    <p>Agente Autorizado Digitel · Precios en divisas, sujetos a disponibilidad.</p>
+    <p>© <span id="anio">2026</span> Compuclick x Nuovocell</p>
+  </footer>
+
+  <a class="flotante js-wa" href="https://wa.me/584123621133" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-wa"/></svg>
+  </a>
+
+  <dialog class="ficha" id="ficha" aria-labelledby="ficha-titulo">
+    <div class="ficha-in" id="ficha-in"></div>
+  </dialog>
+
+  <svg class="defs" aria-hidden="true" focusable="false">
+    <symbol id="ic-pin" viewBox="0 0 24 24">
+      <path d="M12 21.5s-7-6.2-7-11.5a7 7 0 0 1 14 0c0 5.3-7 11.5-7 11.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="12" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/>
+    </symbol>
+    <symbol id="ic-wa" viewBox="0 0 24 24">
+      <path d="M3.6 20.4l1.2-4A8.6 8.6 0 1 1 8 19.3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M9.1 7.3c.3-.3.8-.2 1 .2l.8 1.8c.1.3 0 .6-.2.8l-.6.6c.6 1.3 1.7 2.4 3 3l.6-.6c.2-.2.5-.3.8-.2l1.8.8c.4.2.5.7.2 1-.6.8-1.5 1.2-2.4 1-2.9-.6-5.2-2.9-5.8-5.8-.2-.9.1-1.8.8-2.6z" fill="currentColor"/>
+    </symbol>
+    <symbol id="ic-tt" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/>
+    </symbol>
+    <symbol id="ic-ig" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/>
+    </symbol>
+    <symbol id="ic-fb" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+    </symbol>
+  </svg>
+
+  <script src="datos.js"></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

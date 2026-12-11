@@ -1,14 +1,33 @@
 {
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/$1" }
+  "framework": null,
+  "installCommand": "npm install --omit=dev",
+  "buildCommand": "npm run build",
+  "outputDirectory": "build",
+  "redirects": [
+    { "source": "/catalogo", "destination": "/#catalogo", "permanent": false },
+    { "source": "/catalogo/:id", "destination": "/#catalogo", "permanent": false },
+    { "source": "/laptops", "destination": "/#laptops", "permanent": false },
+    { "source": "/sucursales", "destination": "/#sedes", "permanent": false },
+    { "source": "/servicio-tecnico", "destination": "/#contacto", "permanent": false },
+    { "source": "/checkout/:path*", "destination": "/", "permanent": false },
+    { "source": "/admin/:path*", "destination": "/", "permanent": false }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" }
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
       ]
+    },
+    {
+      "source": "/img/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
+    },
+    {
+      "source": "/(styles.css|app.js|datos.js)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     }
   ]
 }

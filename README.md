@@ -1,90 +1,38 @@
-# Nuovocell — Sitio Web Oficial
+# nuovocell.com.ve — Catálogo Compuclick x Nuovocell
 
-Stack: **React 18 + Sanity CMS + Vercel**
+Página liviana (HTML + CSS + JavaScript, sin frameworks) que muestra **en vivo** lo que hay en el inventario:
+laptops, teléfonos y tablets, iPhone y otros equipos, con foto, precio en divisas y en qué tienda está.
+El botón «Lo quiero» abre WhatsApp (0412-362-1133) con el modelo, el precio y la tienda.
 
-## 🚀 Setup inicial
+## De dónde salen los datos
 
-### 1. Clonar e instalar
-```bash
-git clone https://github.com/nuovocell/nuovocell-web.git
-cd nuovocell-web
-npm install
-```
+- **Productos y precios**: `https://inventario.nuovocell.com.ve/api/publico/catalogo` (inventario FastAPI del repo
+  `kommoCompuclick`, archivo `inventario/app/publico.py`). Solo lectura y sin clave; nunca trae costos, fórmulas,
+  seriales ni notas internas. Se actualiza cada minuto.
+- **Tiendas, horarios, WhatsApp y redes**: `sitio/datos.js` (copiados de `bot/conocimiento.md` y compuclick.com.ve).
+  Para cambiar una dirección u horario se edita ese archivo.
 
-### 2. Variables de entorno
-Copia `.env.example` a `.env` y completa:
-```
-REACT_APP_SANITY_PROJECT_ID=   # tu project ID de Sanity
-REACT_APP_SANITY_DATASET=production
-REACT_APP_SANITY_API_VERSION=2024-01-01
-```
-
-En Vercel, agrega además:
-```
-ANTHROPIC_API_KEY=             # para el asistente IA
-```
-
-### 3. Configurar Sanity
-```bash
-npm install -g @sanity/cli
-cd sanity
-sanity init        # conecta con tu proyecto
-sanity deploy      # despliega el Studio
-```
-
-Los schemas están en `/sanity/schemas/` — producto y sucursal.
-
-### 4. Cargar datos iniciales en Sanity
-Entra al Studio de Sanity y crea:
-- Las 8 sucursales (ver `/src/lib/data.js` para los datos)
-- Los productos del catálogo con sus precios por sucursal
-
-### 5. Correr en desarrollo
-```bash
-npm start
-```
-
-### 6. Deploy en Vercel
-Conecta el repo de GitHub en Vercel, agrega las variables de entorno y despliega.
-
----
-
-## 📁 Estructura del proyecto
+## Carpetas
 
 ```
-src/
-├── components/
-│   ├── ai/          AIAssistant (chat con IA)
-│   ├── cart/        Carrito lateral
-│   ├── catalog/     ProductCard
-│   ├── layout/      Navbar, Footer
-│   └── sections/    Hero
-├── pages/
-│   ├── HomePage
-│   ├── CatalogPage  (filtros por categoría + sucursal)
-│   ├── SucursalesPage
-│   └── ServicioPage (formulario → WhatsApp)
-├── lib/
-│   ├── sanity.js    (cliente + queries GROQ)
-│   ├── store.js     (Zustand: carrito + UI)
-│   └── data.js      (datos estáticos + seed)
-├── i18n/            (ES + EN)
-└── styles/          (globals.css — design system)
-
-api/
-└── chat.js          (proxy Anthropic para IA)
-
-sanity/
-└── schemas/         (producto.js, sucursal.js)
+sitio/        la página: index.html, styles.css, datos.js, app.js, img/
+build.js      arma build/ (copia sitio/ y le pone versión a los archivos)
+api/          funciones de Vercel del sitio anterior (Cashea, admin, chat), se dejaron como estaban
+vercel.json   publica build/; redirige las rutas viejas (/catalogo, /sucursales…) a la página nueva
 ```
 
-## 💡 Flujo del catálogo + carrito
-1. Productos se cargan desde Sanity (fallback a datos locales)
-2. El usuario filtra por categoría o sucursal
-3. Al seleccionar sucursal, los precios se actualizan via GROQ
-4. El carrito usa Zustand (persiste en localStorage)
-5. "Consultar por WhatsApp" genera un mensaje estructurado
+## Probar en la computadora
 
-## 📞 Contacto
-WhatsApp: +58 412-362-1133  
-Instagram: @nuovocell
+```
+node build.js
+npx serve build      # o cualquier servidor estático
+```
+
+## Publicar
+
+Vercel publica solo al hacer push: `main` → nuovocell.com.ve; cualquier otra rama → vista previa.
+
+## Sitio anterior (React + Sanity)
+
+Quedó guardado en la etiqueta `respaldo-sitio-react-2026-12-11`. Para volver a él: `git revert` del commit del
+catálogo nuevo, o publicar esa etiqueta.

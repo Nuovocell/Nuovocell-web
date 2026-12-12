@@ -165,6 +165,29 @@ h1, h2, h3 { line-height: 1.15; margin: 0; }
 .c3 { border-left-color: var(--amber) !important; } .c4 { border-left-color: var(--pink) !important; }
 .c5 { border-left-color: var(--blue) !important; } .c6 { border-left-color: var(--magenta) !important; }
 
+/* ---------- pagos y crédito ---------- */
+.pagos { max-width: 1120px; margin: 0 auto; padding: 34px 16px 10px; }
+.pagos h2 { font-size: clamp(1.6rem, 5vw, 2.3rem); font-weight: 800; }
+.pagos-grid, .credito-grid { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pago {
+  height: 100%; display: grid; justify-items: center; align-content: start; gap: 6px; text-align: center;
+  padding: 14px 10px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line);
+  transition: transform .15s ease, border-color .15s ease;
+}
+.pago:hover { transform: translateY(-2px); border-color: rgba(255, 79, 181, .6); }
+.pago strong { font-size: .92rem; }
+.pago small { color: var(--muted); font-size: .75rem; }
+.sello {
+  width: 96px; height: 48px; border-radius: 10px; display: grid; place-items: center; overflow: hidden;
+  font-weight: 800; font-size: .95rem; letter-spacing: -.01em; line-height: 1.05; padding: 0 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
+}
+.sello img { max-width: 84px; max-height: 38px; display: block; }
+.cred .sello { width: 128px; height: 60px; border-radius: 14px; font-size: 1.05rem; }
+.cred .sello img { max-width: 112px; max-height: 46px; }
+.aplica { padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, .07); }
+.credito li:first-child .aplica { background: var(--green); color: #06341a; font-weight: 600; }
+
 /* ---------- tiendas ---------- */
 .estado { margin-top: 24px; }
 .estado h3 { font-size: 1.15rem; font-weight: 600; margin-bottom: 12px; }
@@ -245,6 +268,8 @@ h1, h2, h3 { line-height: 1.15; margin: 0; }
   .tarjetas { grid-template-columns: repeat(2, 1fr); }
   .sedes-grid { grid-template-columns: repeat(2, 1fr); }
   .redes { grid-template-columns: repeat(3, 1fr); }
+  .pagos-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .credito-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .ficha { height: auto; max-height: 92dvh; margin: auto; border-radius: 22px; }
   .barra { top: 63px; }
 }

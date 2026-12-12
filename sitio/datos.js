@@ -59,4 +59,26 @@ window.SITIO = {
       horario: "Lun a sáb 8:30 am – 5:30 pm · dom 8:30 am – 1 pm",
       mapa: "https://maps.app.goo.gl/HXQRpU2931LgqhXz9" },
   ],
+
+  // Formas de pago (bot/conocimiento.md, sección 4). Al tocar una, se abre WhatsApp pidiendo los datos.
+  pagos: [
+    { nombre: "Efectivo", sello: "USD", fondo: "#1a7a3f", nota: "Divisas" },
+    { nombre: "USDT", sello: "Binance", fondo: "#1e2026", color: "#f0b90b", nota: "Por Binance" },
+    { nombre: "PayPal", sello: "PayPal", fondo: "#003087", nota: "Divisas" },
+    { nombre: "Banesco Panamá", sello: "Banesco", fondo: "#0033a0", nota: "Divisas" },
+    { nombre: "Pago móvil", sello: "Pago móvil", fondo: "#e30613", nota: "Bolívares" },
+    { nombre: "Transferencia", sello: "Bs", fondo: "#0f8a5f", nota: "Bolívares" },
+    { nombre: "Punto de venta", sello: "POS", fondo: "#5a2fa8", nota: "En tienda" },
+    { nombre: "Tarjeta", sello: "Link de pago", fondo: "#22223a", nota: "Enlace de pago" },
+  ],
+  notaPagos: "Bolívares a la tasa del día. No aceptamos Zelle.",
+
+  // Crédito: Cashea para todo; Krece, Weppa, Chollo y Tu Zona Naranja solo para teléfonos.
+  credito: [
+    { nombre: "Cashea", logo: "/img/pagos/cashea.webp", fondo: "#fff200", aplica: "Laptops, teléfonos y más" },
+    { nombre: "Krece", logo: "/img/pagos/krece.svg", fondo: "#14142b", aplica: "Teléfonos" },
+    { nombre: "Weppa", sello: "Weppa", fondo: "#ffc21a", color: "#3a2400", aplica: "Teléfonos" },
+    { nombre: "Chollo", logo: "/img/pagos/chollo.webp", fondo: "#1f2ed1", aplica: "Teléfonos" },
+    { nombre: "Tu Zona Naranja", logo: "/img/pagos/zona-naranja.svg", fondo: "#14142b", aplica: "Teléfonos" },
+  ],
 };

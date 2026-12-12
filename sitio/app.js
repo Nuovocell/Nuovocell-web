@@ -245,6 +245,26 @@
     }).join(""));
   }
 
+  // ---------------------------------------------------------------- pagos y crédito
+
+  function sello(x) {
+    return '<span class="sello" style="background:' + esc(x.fondo) + ";color:" + esc(x.color || "#fff") + '">' +
+      (x.logo ? '<img src="' + esc(x.logo) + '" alt="" loading="lazy" decoding="async">' : esc(x.sello)) + "</span>";
+  }
+  function pintarPagos() {
+    $("pagos-lista").innerHTML = (S.pagos || []).map(function (x) {
+      return '<li><a class="pago" target="_blank" rel="noopener" href="' +
+        esc(wa("Hola Compuclick 👋 Quiero pagar con " + x.nombre + ". ¿Me pasan los datos?")) + '">' + sello(x) +
+        "<strong>" + esc(x.nombre) + "</strong><small>" + esc(x.nota || "") + "</small></a></li>";
+    }).join("");
+    $("pagos-nota").textContent = S.notaPagos || "";
+    $("credito-lista").innerHTML = (S.credito || []).map(function (x) {
+      return '<li><a class="pago cred" target="_blank" rel="noopener" href="' +
+        esc(wa("Hola Compuclick 👋 Quiero comprar con " + x.nombre + ". ¿Cómo funciona?")) + '">' + sello(x) +
+        "<strong>" + esc(x.nombre) + '</strong><small class="aplica">' + esc(x.aplica) + "</small></a></li>";
+    }).join("");
+  }
+
   // ---------------------------------------------------------------- arranque
 
   function cargar() {
@@ -319,5 +339,6 @@
   document.querySelectorAll(".js-wa").forEach(function (a) { a.href = wa(S.mensaje); });
   $("anio").textContent = new Date().getFullYear();
   pintarSedes();
+  pintarPagos();
   cargar();
 })();

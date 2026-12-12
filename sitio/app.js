@@ -5,7 +5,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var POR_PAGINA = 24;
   var NOMBRE_TIPO = { laptops: "Laptops", telefonos: "Teléfonos y tablets", iphone: "iPhone", otros: "Otros equipos" };
-  var ICONO_TIPO = { laptops: "💻", telefonos: "📱", iphone: "", otros: "🎮" };
+  var ICONO_TIPO = { "": "🛍️", laptops: "💻", telefonos: "📱", iphone: "🍎", otros: "🎮" };
 
   var estado = { productos: [], tipos: [], tipo: "", q: "", sede: "", orden: "", ram: 0, cpu: "", tactil: false, mostrar: POR_PAGINA };
   var sedePorInventario = {};

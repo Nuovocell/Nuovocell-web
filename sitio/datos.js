@@ -60,11 +60,13 @@ window.SITIO = {
       mapa: "https://maps.app.goo.gl/HXQRpU2931LgqhXz9" },
   ],
 
-  // Formas de pago (bot/conocimiento.md, sección 4). Al tocar una, se abre WhatsApp pidiendo los datos.
+  // Formas de pago (bot/conocimiento.md, sección 4; Zinli y Mercantil Panamá confirmados por el dueño el 12-dic-2026). Al tocar una, se abre WhatsApp pidiendo los datos.
   pagos: [
     { nombre: "Efectivo", sello: "USD", fondo: "#1a7a3f", nota: "Divisas" },
     { nombre: "USDT", sello: "Binance", fondo: "#1e2026", color: "#f0b90b", nota: "Por Binance" },
     { nombre: "PayPal", sello: "PayPal", fondo: "#003087", nota: "Divisas" },
+    { nombre: "Zinli", sello: "Zinli", fondo: "#6a0dad", nota: "Divisas" },
+    { nombre: "Mercantil Panamá", sello: "Mercantil", fondo: "#c8102e", nota: "Divisas" },
     { nombre: "Banesco Panamá", sello: "Banesco", fondo: "#0033a0", nota: "Divisas" },
     { nombre: "Pago móvil", sello: "Pago móvil", fondo: "#e30613", nota: "Bolívares" },
     { nombre: "Transferencia", sello: "Bs", fondo: "#0f8a5f", nota: "Bolívares" },

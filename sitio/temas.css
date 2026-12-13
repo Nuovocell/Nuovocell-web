@@ -1,0 +1,107 @@
+/* Temas de prueba (solo se cargan con ?tema=a, ?tema=b o ?tema=c en la dirección).
+   La web normal no descarga este archivo. Cuando el dueño elija uno, se pasa a styles.css. */
+
+/* ---------- base común de los 3 temas claros ---------- */
+html[data-tema] {
+  --text: #1b1740;
+  --muted: #5f5a85;
+  --line: rgba(27, 23, 64, .12);
+  --pink: #d1187f;
+  --amber: #c27a00;
+  --sombra: 0 6px 22px rgba(48, 30, 120, .08);
+}
+html[data-tema] body { color: var(--text); background: var(--bg); }
+html[data-tema] .top { background: rgba(255, 255, 255, .9); border-bottom-color: var(--line); box-shadow: 0 2px 14px rgba(48, 30, 120, .06); }
+html[data-tema] .menu { color: var(--muted); }
+html[data-tema] .barra { background: color-mix(in srgb, var(--bg) 94%, transparent); }
+html[data-tema] .buscar { border: 1px solid var(--line); box-shadow: var(--sombra); }
+html[data-tema] .grad { background-image: linear-gradient(120deg, #7b3ff2, #d1187f); }
+html[data-tema] .eyebrow { color: #c0157f; }
+html[data-tema] .sellos li { background: #fff; border-color: var(--line); box-shadow: var(--sombra); }
+html[data-tema] .tipos button, html[data-tema] .chips button { background: #fff; border-color: var(--line); color: var(--text); }
+html[data-tema] .tipos button[aria-selected="true"] { background: var(--grad); color: #fff; }
+html[data-tema] .chips button[aria-pressed="true"] { background: #c0157f; color: #fff; }
+html[data-tema] .filtros select { background: #fff; color: var(--text); }
+html[data-tema] .conteo a { color: #128a43; }
+
+html[data-tema] .prod, html[data-tema] .pago, html[data-tema] .tarjetas li,
+html[data-tema] .sede, html[data-tema] .red, html[data-tema] .vacio { background: var(--card); box-shadow: var(--sombra); }
+html[data-tema] .prod:hover { border-color: rgba(139, 76, 247, .55); box-shadow: 0 12px 30px rgba(48, 30, 120, .16); }
+html[data-tema] .prod-img { background: linear-gradient(160deg, #efeafe, #f9eef6); }
+html[data-tema] .prod-img.con-foto { background: #fff; }
+html[data-tema] .tag { background: rgba(27, 23, 64, .78); color: #fff; }
+html[data-tema] .tag-nueva { background: var(--green); color: #06341a; }
+html[data-tema] .tag-ultima { background: var(--amber); color: #fff; }
+html[data-tema] .t-laptops .prod-tipo { color: #7b3ff2; }
+html[data-tema] .t-iphone .prod-tipo { color: #1f6fe0; }
+html[data-tema] .donde svg, html[data-tema] .ficha-sedes svg { color: #c0157f; }
+
+html[data-tema] .aplica { background: rgba(27, 23, 64, .07); }
+html[data-tema] .sede .pin { color: #7b3ff2; }
+html[data-tema] .sede em { background: rgba(139, 76, 247, .14); color: #5a2bc4; }
+html[data-tema] .sede .horario { color: var(--text); }
+html[data-tema] .sede-acciones a { color: #6a35e0; }
+html[data-tema] .sede-acciones button { color: #c0157f; }
+html[data-tema] .ic { color: #fff; }
+html[data-tema] .red-wa .ic { color: #06341a; }
+html[data-tema] .pie { background: #fff; }
+
+html[data-tema] .ficha { background: #fff; color: var(--text); }
+html[data-tema] .ficha::backdrop { background: rgba(27, 23, 64, .55); }
+html[data-tema] .ficha-accion { background: linear-gradient(transparent, #fff 30%); }
+html[data-tema] .cerrar { background: rgba(255, 255, 255, .92); color: var(--text); box-shadow: var(--sombra); }
+html[data-tema] .galeria { background: #f3f1fa; }
+html[data-tema] .datos, html[data-tema] .ficha-sedes a { background: #f5f3fc; }
+html[data-tema] .flotante { box-shadow: 0 10px 26px rgba(18, 138, 67, .35); }
+
+/* ---------- A · Claro: blanco y gris suave, acentos morado y magenta ---------- */
+html[data-tema="a"] {
+  --bg: #f5f4fa;
+  --bg-2: #ffffff;
+  --card: #ffffff;
+}
+html[data-tema="a"] body {
+  background:
+    radial-gradient(900px 500px at 90% -10%, rgba(139, 76, 247, .12), transparent 60%),
+    radial-gradient(700px 420px at -10% 20%, rgba(192, 21, 127, .08), transparent 60%),
+    var(--bg);
+}
+
+/* ---------- B · Lavanda: fondo lavanda/índigo claro, tarjetas blancas, toque azul Nuovocell ---------- */
+html[data-tema="b"] {
+  --bg: #ece8fd;
+  --bg-2: #f6f4ff;
+  --card: #ffffff;
+  --line: rgba(80, 60, 180, .14);
+}
+html[data-tema="b"] body {
+  background:
+    radial-gradient(1000px 520px at 95% -10%, rgba(58, 134, 255, .22), transparent 60%),
+    radial-gradient(800px 480px at -10% 15%, rgba(192, 21, 127, .14), transparent 60%),
+    linear-gradient(#e7e2fd, #efecfd 40%, #e9e5fc);
+}
+html[data-tema="b"] .top { background: rgba(246, 244, 255, .9); }
+html[data-tema="b"] .barra { background: rgba(236, 232, 253, .94); }
+html[data-tema="b"] .sede, html[data-tema="b"] .red { background: #fff; }
+
+/* ---------- C · Portada de color: degradado morado → azul arriba, el resto claro ---------- */
+html[data-tema="c"] {
+  --bg: #f6f6fb;
+  --bg-2: #ffffff;
+  --card: #ffffff;
+}
+html[data-tema="c"] body { background: var(--bg); }
+html[data-tema="c"] .hero { position: relative; isolation: isolate; color: #fff; padding-bottom: 34px; }
+html[data-tema="c"] .hero::before {
+  content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw);
+  background:
+    radial-gradient(600px 300px at 85% 20%, rgba(255, 79, 181, .45), transparent 70%),
+    linear-gradient(120deg, #5b21d6 0%, #8b2fe0 40%, #c0157f 70%, #2f7df6 115%);
+}
+html[data-tema="c"] .hero .eyebrow { color: #ffd6ee; }
+html[data-tema="c"] .hero .grad { background-image: linear-gradient(120deg, #ffe08a, #ffb3df); }
+html[data-tema="c"] .hero .lead { color: rgba(255, 255, 255, .88); }
+html[data-tema="c"] .hero .sellos li { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .3); color: #fff; box-shadow: none; }
+html[data-tema="c"] .hero .btn-grad { background: #fff; color: #5b21d6; box-shadow: 0 10px 30px rgba(20, 0, 60, .3); }
+html[data-tema="c"] .catalogo { padding-top: 22px; }
+html[data-tema="c"] body { overflow-x: clip; }

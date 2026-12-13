@@ -19,6 +19,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <script>/* Vista previa de colores: ?tema=a|b|c (la web normal no lo usa) */
+    (function () {
+      var t = (location.search.match(/[?&]tema=([abc])(?:&|$)/) || [])[1];
+      if (!t) return;
+      document.documentElement.setAttribute("data-tema", t);
+      var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/temas.css?v=1"; document.head.appendChild(l);
+      document.addEventListener("DOMContentLoaded", function () {
+        document.querySelectorAll('img[src$="compuclick.webp"]').forEach(function (i) { i.src = "/img/compuclick-oscuro.webp"; });
+      });
+    })();
+  </script>
 </head>
 <body>
 

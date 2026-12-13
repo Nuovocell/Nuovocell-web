@@ -262,6 +262,80 @@ h1, h2, h3 { line-height: 1.15; margin: 0; }
 .ficha-sedes small { display: block; color: var(--muted); font-size: .8rem; }
 
 /* ---------- pantallas medianas y grandes ---------- */
+
+/* ========== Tema claro «Lavanda» (elegido por el dueño el 12-dic-2026) ========== */
+/* ---------- base clara ---------- */
+
+:root {
+  --text: #1b1740;
+  --muted: #5f5a85;
+  --line: rgba(27, 23, 64, .12);
+  --pink: #d1187f;
+  --amber: #c27a00;
+  --sombra: 0 6px 22px rgba(48, 30, 120, .08);
+}
+html body { color: var(--text); background: var(--bg); }
+html .top { background: rgba(255, 255, 255, .9); border-bottom-color: var(--line); box-shadow: 0 2px 14px rgba(48, 30, 120, .06); }
+html .menu { color: var(--muted); }
+html .barra { background: color-mix(in srgb, var(--bg) 94%, transparent); }
+html .buscar { border: 1px solid var(--line); box-shadow: var(--sombra); }
+html .grad { background-image: linear-gradient(120deg, #7b3ff2, #d1187f); }
+html .eyebrow { color: #c0157f; }
+html .sellos li { background: #fff; border-color: var(--line); box-shadow: var(--sombra); }
+html .tipos button, html .chips button { background: #fff; border-color: var(--line); color: var(--text); }
+html .tipos button[aria-selected="true"] { background: var(--grad); color: #fff; }
+html .chips button[aria-pressed="true"] { background: #c0157f; color: #fff; }
+html .filtros select { background: #fff; color: var(--text); }
+html .conteo a { color: #128a43; }
+
+html .prod, html .pago, html .tarjetas li,
+html .sede, html .red, html .vacio { background: var(--card); box-shadow: var(--sombra); }
+html .prod:hover { border-color: rgba(139, 76, 247, .55); box-shadow: 0 12px 30px rgba(48, 30, 120, .16); }
+html .prod-img { background: linear-gradient(160deg, #efeafe, #f9eef6); }
+html .prod-img.con-foto { background: #fff; }
+html .tag { background: rgba(27, 23, 64, .78); color: #fff; }
+html .tag-nueva { background: var(--green); color: #06341a; }
+html .tag-ultima { background: var(--amber); color: #fff; }
+html .t-laptops .prod-tipo { color: #7b3ff2; }
+html .t-iphone .prod-tipo { color: #1f6fe0; }
+html .donde svg, html .ficha-sedes svg { color: #c0157f; }
+
+html .aplica { background: rgba(27, 23, 64, .07); }
+html .sede .pin { color: #7b3ff2; }
+html .sede em { background: rgba(139, 76, 247, .14); color: #5a2bc4; }
+html .sede .horario { color: var(--text); }
+html .sede-acciones a { color: #6a35e0; }
+html .sede-acciones button { color: #c0157f; }
+html .ic { color: #fff; }
+html .red-wa .ic { color: #06341a; }
+html .pie { background: #fff; }
+
+html .ficha { background: #fff; color: var(--text); }
+html .ficha::backdrop { background: rgba(27, 23, 64, .55); }
+html .ficha-accion { background: linear-gradient(transparent, #fff 30%); }
+html .cerrar { background: rgba(255, 255, 255, .92); color: var(--text); box-shadow: var(--sombra); }
+html .galeria { background: #f3f1fa; }
+html .datos, html .ficha-sedes a { background: #f5f3fc; }
+html .flotante { box-shadow: 0 10px 26px rgba(18, 138, 67, .35); }
+
+/* ---------- B · Lavanda: fondo lavanda/índigo claro, tarjetas blancas, toque azul Nuovocell ---------- */
+:root {
+  --bg: #ece8fd;
+  --bg-2: #f6f4ff;
+  --card: #ffffff;
+  --line: rgba(80, 60, 180, .14);
+}
+html body {
+  background:
+    radial-gradient(1000px 520px at 95% -10%, rgba(58, 134, 255, .22), transparent 60%),
+    radial-gradient(800px 480px at -10% 15%, rgba(192, 21, 127, .14), transparent 60%),
+    linear-gradient(#e7e2fd, #efecfd 40%, #e9e5fc);
+}
+html .top { background: rgba(246, 244, 255, .9); }
+html .barra { background: rgba(236, 232, 253, .94); }
+html .sede, html .red { background: #fff; }
+
+
 @media (min-width: 640px) {
   .prod-pie .btn-small { width: auto; }
   .top { padding: 12px 24px; }

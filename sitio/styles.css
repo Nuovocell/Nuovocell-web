@@ -106,6 +106,8 @@ h1, h2, h3 { line-height: 1.15; margin: 0; }
 .tipos button small { color: var(--muted); font-weight: 400; margin-left: 2px; }
 .tipos button[aria-selected="true"] { background: var(--grad); border-color: transparent; }
 .tipos button[aria-selected="true"] small { color: rgba(255, 255, 255, .8); }
+.tipos .quitar { display: none; margin-left: 6px; font-size: 1.05rem; line-height: 1; font-weight: 400; opacity: .9; }
+.tipos button[aria-selected="true"] .quitar { display: inline; }
 .filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .filtros select {
   width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);

@@ -31,7 +31,8 @@
     return "$" + t;
   }
   function wa(texto) {
-    return "https://wa.me/" + S.whatsapp + "?text=" + encodeURIComponent(texto);
+    // api.whatsapp.com directo: wa.me redirige y en el camino cambia los emojis por «�»
+    return "https://api.whatsapp.com/send/?phone=" + S.whatsapp + "&text=" + encodeURIComponent(texto);
   }
   function titulo(p) {
     // «LENOVO THINKPAD 11E» → «Lenovo ThinkPad 11e»: solo bajamos lo que viene TODO en mayúsculas
@@ -157,13 +158,13 @@
   function pintarTipos() {
     var cuenta = {};
     estado.productos.forEach(function (p) { cuenta[p.tipo] = (cuenta[p.tipo] || 0) + 1; });
-    var botones = [{ slug: "", nombre: "Todo", n: estado.productos.length }].concat(
-      estado.tipos.filter(function (t) { return cuenta[t.slug]; }).map(function (t) {
-        return { slug: t.slug, nombre: NOMBRE_TIPO[t.slug] || t.nombre, n: cuenta[t.slug] };
-      }));
+    // Sin botón «Todo»: sin ninguna categoría marcada se ve todo; la marcada se quita tocándola otra vez
+    var botones = estado.tipos.filter(function (t) { return cuenta[t.slug]; }).map(function (t) {
+      return { slug: t.slug, nombre: NOMBRE_TIPO[t.slug] || t.nombre, n: cuenta[t.slug] };
+    });
     $("tipos").innerHTML = botones.map(function (t) {
       var ic = ICONO_TIPO[t.slug] ? '<span aria-hidden="true">' + ICONO_TIPO[t.slug] + "</span> " : "";
-      return '<button type="button" role="tab" data-tipo="' + esc(t.slug) + '">' + ic + esc(t.nombre) + ' <small>' + t.n + "</small></button>";
+      return '<button type="button" role="tab" data-tipo="' + esc(t.slug) + '">' + ic + esc(t.nombre) + ' <small>' + t.n + '</small><span class="quitar" aria-hidden="true">×</span></button>';
     }).join("");
   }
 
@@ -186,7 +187,8 @@
       if (p.disco_gb) datos.push(["Disco", p.disco_gb + " GB " + (p.disco_tipo || "")]);
       if (p.pantalla) datos.push(["Pantalla", p.pantalla + '"' + (p.tactil ? " táctil" : "")]);
       datos.push(["Estado", p.condicion === "nueva" ? "Nueva" : "Reacondicionada, 100 % funcional"]);
-      datos.push(["Incluye", "Cargador, Windows + Office, mouse y mouse pad de regalo"]);
+      // Las Mac no traen Windows: a esas no les ponemos la línea de «Incluye»
+      if (!/apple|mac/i.test((p.marca || "") + " " + (p.titulo || ""))) datos.push(["Incluye", "Cargador, Windows + Office, mouse y mouse pad de regalo"]);
       datos.push(["Garantía", "3 meses"]);
     } else if (p.detalle) {
       datos.push(["Características", p.detalle]);
@@ -300,10 +302,12 @@
   $("tipos").addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (!b) return;
-    estado.tipo = b.dataset.tipo;
+    estado.tipo = estado.tipo === b.dataset.tipo ? "" : b.dataset.tipo;
+    if (estado.tipo !== "laptops") limpiarFiltrosLaptop();
     estado.mostrar = POR_PAGINA;
     pintar();
   });
+  function limpiarFiltrosLaptop() { estado.ram = 0; estado.cpu = ""; estado.tactil = false; }
   $("chips").addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (!b) return;
@@ -325,6 +329,7 @@
     estado.sede = b.dataset.sede;
     $("sede").value = b.dataset.sede;
     estado.tipo = "";
+    limpiarFiltrosLaptop();
     estado.mostrar = POR_PAGINA;
     pintar();
     $("catalogo").scrollIntoView({ behavior: "smooth" });
